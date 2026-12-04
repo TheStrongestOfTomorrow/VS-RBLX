@@ -49,7 +49,7 @@ return function(env)
 		end)
 		local headerH = touchTargets and 48 or 28
 		local actionH = touchTargets and 44 or 22
-		local sessionH = touchTargets and 34 or 22
+		local sessionH = touchTargets and 44 or 22
 		local promptH = touchTargets and 44 or 28
 
 		local header = P.frame(root, {
@@ -297,8 +297,8 @@ return function(env)
 		})
 		local tabCompBtn = P.button(promptRow, {
 			name = "TerminalAutocompleteBtn",
-			size = UDim2.fromOffset(touchTargets and 44 or 42, touchTargets and 40 or 22),
-			pos = UDim2.new(1, -46, 0, math.floor((promptH - (touchTargets and 40 or 22)) * 0.5)),
+			size = UDim2.fromOffset(touchTargets and 44 or 42, touchTargets and 44 or 22),
+			pos = UDim2.new(1, -46, 0, math.floor((promptH - (touchTargets and 44 or 22)) * 0.5)),
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.hover,
 			text = "Tab ⇥",
@@ -366,7 +366,7 @@ return function(env)
 		local function updateTabButtonWidth(btn, txt)
 			if not btn then return end
 			btn.Text = txt
-			btn.Size = UDim2.fromOffset(#txt * 7 + (touchTargets and 30 or 16), touchTargets and 34 or 26)
+			btn.Size = UDim2.fromOffset(#txt * 7 + (touchTargets and 30 or 16), touchTargets and 44 or 26)
 		end
 
 		local function renderProblems()
@@ -553,14 +553,14 @@ return function(env)
 				local isCur = (sess.id == terminalCmds.activeSessionId)
 				local chip = P.frame(sessionBar, {
 					name = "TermSession_" .. sess.id,
-					size = UDim2.fromOffset(#sess.title * 7 + (touchTargets and 44 or 34), touchTargets and 34 or 18),
+					size = UDim2.fromOffset(#sess.title * 7 + (touchTargets and 50 or 34), touchTargets and 44 or 18),
 					bg = isCur and theme.color.accent or theme.color.inputBg,
 					radius = 3,
 					order = idx,
 					zIndex = 24,
 				})
 				P.button(chip, {
-					size = UDim2.new(1, touchTargets and -30 or -18, 1, 0),
+					size = UDim2.new(1, touchTargets and -34 or -18, 1, 0),
 					pos = UDim2.fromOffset(4, 0),
 					alignX = Enum.TextXAlignment.Left,
 					mono = true,
@@ -575,8 +575,8 @@ return function(env)
 				})
 				P.button(chip, {
 					name = "CloseTermSession_" .. sess.id,
-					size = UDim2.fromOffset(touchTargets and 24 or 16, touchTargets and 24 or 16),
-					pos = UDim2.new(1, touchTargets and -25 or -17, 0, touchTargets and 5 or 1),
+					size = UDim2.fromOffset(touchTargets and 28 or 16, touchTargets and 28 or 16),
+					pos = UDim2.new(1, touchTargets and -29 or -17, 0, touchTargets and 8 or 1),
 					text = "✕",
 					textSize = 9,
 					color = isCur and Color3.fromRGB(255, 255, 255) or theme.color.muted,
