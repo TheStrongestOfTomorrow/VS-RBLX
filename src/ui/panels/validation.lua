@@ -12,6 +12,8 @@ return function(env)
 	local fsx = env.require("runtime/fsx")
 	local checklist = env.require("runtime/client_validation")
 	local hitAudit = env.require("runtime/hit_audit")
+	local uaiAdapter = env.require("ai/uai_adapter")
+	local extensionHub = env.require("runtime/extension_hub")
 
 	local ROW_HEIGHT = 122
 	local REPORT_FILE = "validation/client_report.txt"
@@ -228,6 +230,53 @@ return function(env)
 		})
 
 		P.button(toolbar, {
+			name = "ValidationUaiProbeBtn",
+			size = UDim2.fromOffset(104, 26),
+			bg = theme.color.inputBg,
+			hoverBg = theme.color.accent,
+			text = "Probe UAI",
+			textSize = 11,
+			radius = 4,
+			order = 2,
+			zIndex = 242,
+			onClick = function()
+				-- Read-only probe: it never downloads, compiles, or starts Project UAI.
+				local state = uaiAdapter.inspect()
+				summary.Text = string.format("Project UAI: %s - %s",
+					tostring(state.status or "unknown"),
+					tostring(state.reason or ("v" .. tostring(state.version or "?") .. " / SDK " .. tostring(state.sdkVersion or "?"))))
+				summary.TextColor3 = state.compatible and theme.color.good or theme.color.warn
+			end,
+		})
+
+		P.button(toolbar, {
+			name = "ValidationMarketplaceBtn",
+			size = UDim2.fromOffset(132, 26),
+			bg = theme.color.inputBg,
+			hoverBg = theme.color.accent,
+			text = "Open extension detail",
+			textSize = 11,
+			radius = 4,
+			order = 3,
+			zIndex = 242,
+			onClick = function()
+				local extensions = opts.extensions
+				local catalog = extensionHub.remoteCatalog or {}
+				if type(extensions) == "table" and type(extensions.openDetailsById) == "function" and #catalog > 0 then
+					local first = catalog[1]
+					local manifest = first.manifest or (first.scan and first.scan.manifest) or {}
+					local extId = tostring(manifest.id or first.id or "")
+					if extId ~= "" and extensions.openDetailsById(extId) then
+						overlay.closeModal()
+						overlay.toast("Opened extension details for " .. extId, "info", 3)
+						return
+					end
+				end
+				overlay.toast("No marketplace entry is loaded yet - open the Extensions hub first", "warn", 4)
+			end,
+		})
+
+		P.button(toolbar, {
 			name = "ValidationExportBtn",
 			size = UDim2.fromOffset(112, 26),
 			bg = theme.color.inputBg,
@@ -235,7 +284,7 @@ return function(env)
 			text = "Export report",
 			textSize = 11,
 			radius = 4,
-			order = 2,
+			order = 4,
 			zIndex = 242,
 			onClick = function()
 				local text = checklist.exportText()
@@ -256,7 +305,7 @@ return function(env)
 			text = "Reset all",
 			textSize = 11,
 			radius = 4,
-			order = 3,
+			order = 5,
 			zIndex = 242,
 			onClick = function()
 				checklist.resetAll()
@@ -273,7 +322,7 @@ return function(env)
 			text = "Close",
 			textSize = 11,
 			radius = 4,
-			order = 4,
+			order = 6,
 			zIndex = 242,
 			onClick = function()
 				overlay.closeModal()

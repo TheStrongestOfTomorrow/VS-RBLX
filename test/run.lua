@@ -2327,6 +2327,23 @@ check("15. Client Validation Kit: checklist model, persistence, tap-target audit
 	HV.click(HV.byName("ValidationRunAuditBtn"))
 	assertTrue(HV.byName("ValidationAuditSummary").Text:find("node", 1, true) ~= nil, "Audit action summarises the measured workbench")
 
+	-- The UAI probe reports the current client state without starting Project UAI.
+	HV.click(HV.byName("ValidationUaiProbeBtn"))
+	local probeText = HV.byName("ValidationAuditSummary").Text
+	assertTrue(probeText:find("Project UAI", 1, true) ~= nil, "UAI probe reports the detected client state")
+	assertTrue(probeText:find("not_running", 1, true) ~= nil, "UAI probe reports a missing client as not running")
+
+	-- The marketplace helper opens a loaded extension's detail modal on demand.
+	local hub = validationApi._env.require("runtime/extension_hub")
+	hub.remoteCatalog = {
+		{ manifest = { id = "demo-extension", name = "Demo Extension", version = "1.0.0" } },
+	}
+	local extensionsPanel = validationApi.app.viewlets.extensions
+	assertTrue(type(extensionsPanel.openDetailsById) == "function", "Extensions panel exposes the detail opener")
+	assertTrue(extensionsPanel.openDetailsById("demo-extension"), "Marketplace detail opener finds a loaded entry")
+	assertTrue(HV.byName("ExtensionDetails_demo-extension") ~= nil, "Marketplace detail modal opens for the review checklist")
+	assertTrue(not extensionsPanel.openDetailsById("missing-extension"), "Marketplace detail opener refuses unknown ids")
+
 	validationApi.destroy()
 end)
 
