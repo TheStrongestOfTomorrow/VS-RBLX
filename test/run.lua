@@ -2373,6 +2373,13 @@ check("15. Client Validation Kit: checklist model, persistence, tap-target audit
 	assertTrue(badge.Text:find("checks", 1, true) ~= nil, "Client checks badge labels the progress")
 	assertTrue(badge.Text:find("/" .. #checklist.items(), 1, true) ~= nil, "Client checks badge lists the full checklist size")
 
+	-- The smoke runner opens and closes dialogs of its own, so the validation
+	-- modal has to survive a standalone smoke run.
+	HV.click(HV.byName("ValidationSmokeBtn"))
+	assertTrue(HV.byName("ClientValidationModal") ~= nil, "The validation modal stays open after a smoke run")
+	assertTrue(HV.byName("ValidationAuditSummary").Text:find("smoke", 1, true) ~= nil,
+		"The smoke run summarises its interaction checks in the panel")
+
 	-- The UAI probe reports the current client state without starting Project UAI.
 	HV.click(HV.byName("ValidationUaiProbeBtn"))
 	local probeText = HV.byName("ValidationAuditSummary").Text
