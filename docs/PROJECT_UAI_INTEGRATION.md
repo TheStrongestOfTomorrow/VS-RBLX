@@ -11,7 +11,8 @@ The adapter follows Project UAI's public embedding documentation and client hand
 - Published entry point documented upstream: `dist/uai.lua`
 - Documented handle fields: `alive`, `version`, `build`, and `sdk`
 - Required documented SDK contract: SDK `1.1.0+`, `sdk.features.requests`, `sdk.features.resourceScopes`, `sdk.createScope`, `sdk.request`, `sessions.open`, and `show(panel)`
-- Upstream embedding version at the time this adapter was implemented: Project UAI 4.1.1 / SDK 1.1.0. The upstream contract evolves independently; this value is recorded as an observed compatibility baseline, not a pinned release.
+- Upstream embedding docs currently identify Project UAI 4.1.1 / SDK 1.1.0. This live contract was rechecked against the linked `main` embedding reference during the current implementation pass; upstream evolves independently, so this is an observed compatibility baseline, not a pinned release.
+- The current loader may return `nil` while client ownership/startup is pending, including in environments without `getgenv`. Its documented storage-choice/password gate remains authoritative even with `{ ui = false, reuse = true }`; the host must wait for a ready handle before navigation or requests. The adapter reports a pending state, asks the user to finish any UAI-owned setup/unlock prompt and retry, and advises checking UAI startup/ownership when no prompt is visible rather than treating a not-yet-published handle as an incompatible SDK.
 
 The adapter is intentionally narrow. It checks the public handle/capability contract and calls `uai.show("chat")`. It does not patch `env.require`, replace UAI modules, register tools/providers, copy project files, create a conversation, alter permissions, or claim that UAI is sandboxed from the executor.
 

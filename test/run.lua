@@ -1292,6 +1292,27 @@ check("12. Combined Sprint v2B — VS Code Integrated AI Editor, Static CDN 10/P
 	local rejectedUaiOpen, uaiOpenReason = api.uaiAdapter.open()
 	assertTrue(not rejectedUaiOpen and tostring(uaiOpenReason):find("vault is locked", 1, true) ~= nil,
 		"UAI adapter surfaces upstream admission failures without bypassing setup or unlock")
+	local savedUaiHttpGet = api._env.caps.fn.httpGet
+	local savedUaiLoadstring = api._env.caps.fn.loadstring
+	local vaultLockedUai = genv.UAI
+	local uaiLoaderFetches = 0
+	genv.UAI = nil
+	api._env.caps.fn.httpGet = function(url)
+		assertTrue(url == api.uaiAdapter.url, "Pending UAI path fetches only the official loader URL")
+		uaiLoaderFetches = uaiLoaderFetches + 1
+		return "official loader placeholder"
+	end
+	api._env.caps.fn.loadstring = function()
+		return function() return nil end
+	end
+	local pendingUaiOpen, pendingUaiReason, pendingUaiState = api.uaiAdapter.open()
+	assertTrue(not pendingUaiOpen and pendingUaiState.status == "pending" and
+		tostring(pendingUaiReason):find("storage/unlock prompt", 1, true) ~= nil,
+		"UAI loader nil result is surfaced as pending setup instead of incompatible SDK")
+	assertEq(uaiLoaderFetches, 1, "Pending UAI path performs only the approved explicit loader fetch")
+	api._env.caps.fn.httpGet = savedUaiHttpGet
+	api._env.caps.fn.loadstring = savedUaiLoadstring
+	genv.UAI = vaultLockedUai
 	H.click(H.byName("OpenProjectUaiBtn"))
 	assertEq(H.byName("ConfirmModal"), nil, "Compatible UAI vault/setup rejection is surfaced without an unnecessary loader confirmation")
 	genv.UAI = originalUai

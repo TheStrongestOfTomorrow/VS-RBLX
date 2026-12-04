@@ -98,6 +98,14 @@ return function(env)
 			})
 			if not okStart then return false, "Project UAI failed during startup: " .. tostring(result), state end
 			handle = type(result) == "table" and result or globalUai()
+			if type(handle) ~= "table" then
+				local pending = {
+					compatible = false,
+					status = "pending",
+					reason = "Project UAI has not published a ready client. Finish any UAI storage/unlock prompt, then try again. If none is open, inspect UAI's startup/ownership state. No request was sent.",
+				}
+				return false, pending.reason, pending
+			end
 			state = M.inspect(handle)
 			if not state.compatible then return false, state.reason or "Project UAI did not expose the required public SDK.", state end
 		end
