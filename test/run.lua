@@ -2341,6 +2341,8 @@ check("15. Client Validation Kit: checklist model, persistence, tap-target audit
 	assertTrue(modal ~= nil, "Validation modal is mounted")
 	assertTrue(HV.byName("ValidationRunAuditBtn") ~= nil, "Validation modal exposes the tap audit action")
 	assertTrue(HV.byName("ValidationExportBtn") ~= nil, "Validation modal exposes the report export action")
+	assertTrue(HV.byName("ValidationRunAllBtn") ~= nil, "Validation modal exposes the run-all checks action")
+	assertTrue(HV.byName("ValidationCopyBtn") ~= nil, "Validation modal exposes the copy-report action")
 	local passButton = HV.byName("ValidationSet_ui.phone-portrait_Pass")
 	assertTrue(passButton ~= nil, "Validation modal exposes per-item status buttons")
 	HV.click(passButton)
@@ -2348,6 +2350,15 @@ check("15. Client Validation Kit: checklist model, persistence, tap-target audit
 	HV.click(HV.byName("ValidationRunAuditBtn"))
 	assertTrue(HV.byName("ValidationAuditSummary").Text:find("node", 1, true) ~= nil, "Audit action summarises the measured workbench")
 	assertTrue(checklist.context() ~= nil and checklist.context().viewport ~= "", "The in-client audit records the viewport it ran on")
+
+	-- One click runs the audit, the smoke runner and the UAI probe together and
+	-- keeps the validation modal open for the reviewer.
+	HV.click(HV.byName("ValidationRunAllBtn"))
+	local combined = HV.byName("ValidationAuditSummary")
+	assertTrue(combined ~= nil, "The validation modal stays open after the run-all action")
+	assertTrue(combined.Text:find("Audit", 1, true) ~= nil and combined.Text:find("smoke", 1, true) ~= nil
+		and combined.Text:find("UAI", 1, true) ~= nil, "Run-all action summarises the audit, smoke run and UAI probe")
+	assertTrue(checklist.smoke() ~= nil, "The run-all action records the smoke report")
 
 	-- The status bar keeps the remaining client gates visible.
 	local badge = HV.byName("ClientChecksBadge")

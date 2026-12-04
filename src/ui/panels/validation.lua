@@ -16,6 +16,7 @@ return function(env)
 	local extensionHub = env.require("runtime/extension_hub")
 	local clientSmoke = env.require("runtime/client_smoke")
 	local responsive = env.require("ui/responsive")
+	local clipboard = env.require("runtime/clipboard")
 
 	local ROW_HEIGHT = 122
 	local REPORT_FILE = "validation/client_report.txt"
@@ -27,7 +28,23 @@ return function(env)
 		skip = theme.color.warn,
 	}
 
-	local M = { lastAudit = nil }
+	local M = { lastAudit = nil, lastSummary = nil, lastHeader = nil }
+
+	-- The smoke runner opens and closes its own dialogs, which also closes this
+	-- modal. The panel can be reopened, so the summary and progress labels are
+	-- tracked on the module and always written through these helpers.
+	local function setSummary(text, color)
+		local label = M.lastSummary
+		if not label then return end
+		label.Text = tostring(text or "")
+		if color then label.TextColor3 = color end
+	end
+
+	local function setHeader(text)
+		local label = M.lastHeader
+		if not label then return end
+		label.Text = tostring(text or "")
+	end
 
 	local function statusColor(status)
 		return STATUS_COLORS[status] or theme.color.muted
@@ -203,12 +220,45 @@ return function(env)
 		})
 		P.list(toolbar, Enum.FillDirection.Horizontal, 6, Enum.HorizontalAlignment.Left)
 
+		M.lastSummary = summary
+		M.lastHeader = header
+
 		local function rebuild()
 			local progress = checklist.progress()
 			refreshHeader(header)
-			header.Text = string.format("Reviewed %d/%d - pass %d, fail %d, skip %d, pending %d",
+			setHeader(string.format("Reviewed %d/%d - pass %d, fail %d, skip %d, pending %d",
 				progress.reviewed, progress.total, progress.passed, progress.failed,
-				progress.skipped, progress.pending)
+				progress.skipped, progress.pending))
+		end
+
+		-- The 24px accessibility floor only applies where the workbench runs its
+		-- compact touch layout; desktop-sized layouts keep the mouse-oriented
+		-- chrome and report sub-44px targets as advisories.
+		local function auditFloor()
+			local floor = 0
+			local okTouch, touch = pcall(function() return responsive.isTouchDevice() end)
+			if okTouch and touch == true then
+				local vp = responsive.viewport
+				if (vp.X < 860) or (vp.Y < 540) then floor = 24 end
+			end
+			return floor
+		end
+
+		local function runAudit()
+			local floor = auditFloor()
+			-- Record which client session produced the audit so the exported
+			-- report documents the viewport it was measured on.
+			local vp = responsive.viewport
+			checklist.setContext({
+				viewport = string.format("%dx%d", math.floor(vp.X), math.floor(vp.Y)),
+				touch = floor > 0,
+				mode = floor > 0 and "compact-touch" or "desktop",
+			})
+			local report = hitAudit.audit(opts.root, { label = "VS-RBLX workbench", minFloor = floor })
+			M.lastAudit = report
+			checklist.setAudit(report)
+			setSummary(hitAudit.summarize(report))
+			return report
 		end
 
 		P.button(toolbar, {
@@ -223,27 +273,7 @@ return function(env)
 			order = 1,
 			zIndex = 242,
 			onClick = function()
-				-- The 24px accessibility floor only applies where the workbench
-				-- runs its compact touch layout; desktop-sized layouts keep the
-				-- mouse-oriented chrome and report sub-44px targets as advisories.
-				local floor = 0
-				local okTouch, touch = pcall(function() return responsive.isTouchDevice() end)
-				if okTouch and touch == true then
-					local vp = responsive.viewport
-					if (vp.X < 860) or (vp.Y < 540) then floor = 24 end
-				end
-				-- Record which client session produced the audit so the exported
-				-- report documents the viewport it was measured on.
-				local vp = responsive.viewport
-				checklist.setContext({
-					viewport = string.format("%dx%d", math.floor(vp.X), math.floor(vp.Y)),
-					touch = floor > 0,
-					mode = floor > 0 and "compact-touch" or "desktop",
-				})
-				local report = hitAudit.audit(opts.root, { label = "VS-RBLX workbench", minFloor = floor })
-				M.lastAudit = report
-				checklist.setAudit(report)
-				summary.Text = hitAudit.summarize(report)
+				local report = runAudit()
 				-- Blocking findings (below the accessibility floor) warn, the
 				-- remaining sub-44px advisories are informational.
 				local blocking = tonumber(report.blocking) or 0
@@ -254,9 +284,22 @@ return function(env)
 				elseif advisory > 0 then
 					toastKind = "info"
 				end
-				overlay.toast(summary.Text, toastKind, 5)
+				overlay.toast(hitAudit.summarize(report), toastKind, 5)
 			end,
 		})
+
+		local function runSmoke()
+			local ctx = opts.smokeContext
+			if type(ctx) ~= "table" then return nil end
+			local report = clientSmoke.run(ctx)
+			checklist.setSmoke(report)
+			-- The smoke runner closes the dialogs it opens, which also tears down
+			-- this modal; reopen it so the reviewer keeps their place.
+			if overlay.activeModal == nil then
+				M.open(opts)
+			end
+			return report
+		end
 
 		P.button(toolbar, {
 			name = "ValidationSmokeBtn",
@@ -269,19 +312,23 @@ return function(env)
 			order = 2,
 			zIndex = 242,
 			onClick = function()
-				local ctx = opts.smokeContext
-				if type(ctx) ~= "table" then
+				local report = runSmoke()
+				if not report then
 					overlay.toast("The smoke runner is unavailable in this build", "bad", 4)
 					return
 				end
-				local report = clientSmoke.run(ctx)
-				checklist.setSmoke(report)
 				local okCount = report.passed or 0
-				summary.Text = string.format("In-client smoke: %d/%d interaction checks passed", okCount, report.total or 0)
-				summary.TextColor3 = (report.failed or 0) > 0 and theme.color.warn or theme.color.good
-				overlay.toast(summary.Text, (report.failed or 0) > 0 and "warn" or "good", 5)
+				local smokeText = string.format("In-client smoke: %d/%d interaction checks passed", okCount, report.total or 0)
+				setSummary(smokeText, (report.failed or 0) > 0 and theme.color.warn or theme.color.good)
+				overlay.toast(smokeText, (report.failed or 0) > 0 and "warn" or "good", 5)
 			end,
 		})
+
+		local function runUaiProbe()
+			-- Read-only probe: it never downloads, compiles, or starts Project UAI.
+			local state = uaiAdapter.inspect()
+			return state
+		end
 
 		P.button(toolbar, {
 			name = "ValidationUaiProbeBtn",
@@ -294,12 +341,40 @@ return function(env)
 			order = 3,
 			zIndex = 242,
 			onClick = function()
-				-- Read-only probe: it never downloads, compiles, or starts Project UAI.
-				local state = uaiAdapter.inspect()
-				summary.Text = string.format("Project UAI: %s - %s",
+				local state = runUaiProbe()
+				setSummary(string.format("Project UAI: %s - %s",
 					tostring(state.status or "unknown"),
-					tostring(state.reason or ("v" .. tostring(state.version or "?") .. " / SDK " .. tostring(state.sdkVersion or "?"))))
-				summary.TextColor3 = state.compatible and theme.color.good or theme.color.warn
+					tostring(state.reason or ("v" .. tostring(state.version or "?") .. " / SDK " .. tostring(state.sdkVersion or "?")))),
+					state.compatible and theme.color.good or theme.color.warn)
+			end,
+		})
+
+		-- One click runs every automated client check so a review session only
+		-- has to look at the human checklist afterwards.
+		P.button(toolbar, {
+			name = "ValidationRunAllBtn",
+			size = UDim2.fromOffset(124, 26),
+			bg = theme.color.inputBg,
+			hoverBg = theme.color.accent,
+			text = "▶ Run all checks",
+			textSize = 11,
+			radius = 4,
+			order = 4,
+			zIndex = 242,
+			onClick = function()
+				local auditReport = runAudit()
+				local smokeReport = runSmoke()
+				local uaiState = runUaiProbe()
+				local blocking = tonumber(auditReport and auditReport.blocking) or 0
+				local advisory = tonumber(auditReport and auditReport.advisory) or 0
+				local smokeText = smokeReport
+					and string.format("smoke %d/%d", smokeReport.passed or 0, smokeReport.total or 0)
+					or "smoke unavailable"
+				local combined = string.format("Audit %d blocking / %d advisory · %s · UAI %s",
+					blocking, advisory, smokeText, tostring(uaiState and uaiState.status or "unknown"))
+				local warn = blocking > 0 or (smokeReport and (smokeReport.failed or 0) > 0)
+				setSummary(combined, warn and theme.color.warn or theme.color.good)
+				overlay.toast(combined, warn and "warn" or "good", 5)
 			end,
 		})
 
@@ -311,7 +386,7 @@ return function(env)
 			text = "Open extension detail",
 			textSize = 11,
 			radius = 4,
-			order = 4,
+			order = 5,
 			zIndex = 242,
 			onClick = function()
 				local extensions = opts.extensions
@@ -338,7 +413,7 @@ return function(env)
 			text = "Export report",
 			textSize = 11,
 			radius = 4,
-			order = 5,
+			order = 6,
 			zIndex = 242,
 			onClick = function()
 				local text = checklist.exportText()
@@ -352,6 +427,27 @@ return function(env)
 		})
 
 		P.button(toolbar, {
+			name = "ValidationCopyBtn",
+			size = UDim2.fromOffset(104, 26),
+			bg = theme.color.inputBg,
+			hoverBg = theme.color.accent,
+			text = "Copy report",
+			textSize = 11,
+			radius = 4,
+			order = 7,
+			zIndex = 242,
+			onClick = function()
+				local text = checklist.exportText()
+				local ok = clipboard.copy(text)
+				if ok then
+					overlay.toast("Validation report copied to the clipboard", "good", 3)
+				else
+					overlay.toast("Could not copy the validation report", "bad", 4)
+				end
+			end,
+		})
+
+		P.button(toolbar, {
 			name = "ValidationResetBtn",
 			size = UDim2.fromOffset(96, 26),
 			bg = theme.color.inputBg,
@@ -359,7 +455,7 @@ return function(env)
 			text = "Reset all",
 			textSize = 11,
 			radius = 4,
-			order = 6,
+			order = 7,
 			zIndex = 242,
 			onClick = function()
 				checklist.resetAll()
@@ -376,7 +472,7 @@ return function(env)
 			text = "Close",
 			textSize = 11,
 			radius = 4,
-			order = 7,
+			order = 8,
 			zIndex = 242,
 			onClick = function()
 				overlay.closeModal()
