@@ -40,7 +40,9 @@ return function(env)
 	}
 
 	function M.new(parent, onInsertSymbol)
-		local height = 38
+		-- The Acode quick-key bar is a dedicated touch surface, so it keeps a
+		-- finger-sized row instead of the mouse-oriented 30px keys.
+		local height = 44
 		local root = P.frame(parent, {
 			name = "MobileQuickKeysBar",
 			size = UDim2.new(1, 0, 0, height),
@@ -79,7 +81,7 @@ return function(env)
 			end
 			local btn = P.button(keyScroll, {
 				name = "QuickKey_" .. spec.id,
-				size = UDim2.fromOffset(spec.width, 30),
+				size = UDim2.fromOffset(spec.width, 42),
 				bg = btnBg,
 				hoverBg = theme.color.hover,
 				color = txtCol,

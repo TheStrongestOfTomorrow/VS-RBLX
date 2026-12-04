@@ -537,6 +537,7 @@ return function(env)
 					{ label = "✦ Inline AI Code Edit...", shortcut = "Ctrl+I", onClick = function() commands.run("ai.inlineEdit") end },
 					{ label = "⤢ Toggle Resize Mode (ON/OFF)", onClick = function() commands.run("window.toggleResizeMode") end },
 					{ label = "🔐 Zero-Knowledge Master Vault...", onClick = function() commands.run("vault.open") end },
+					{ label = "📱 Toggle Acode Mobile Mode", onClick = function() commands.run("workbench.toggleMobileMode") end },
 				}
 				overlay.dropdown(p.X, p.Y + h + 2, items, 230)
 			end,
@@ -623,27 +624,35 @@ return function(env)
 
 			-- Secondary Right Toggles vs `⋯` Overflow
 			local showFullRight = (currentBarWidth >= 780) and (not mobileMode)
+			-- Acode Mode and ultra-narrow touch bars keep the title bar for
+			-- navigation only: every secondary toggle (AI, Vault, Resize,
+			-- Opacity, Mobile Mode) lives in the `⋯` overflow menu so the
+			-- remaining controls can grow to a finger-sized target.
+			local narrowTouch = compactTouchMode and currentBarWidth < 460
 			opacityBtn.Visible = (currentBarWidth >= 660) and (not isUltraCompact)
+				and (not mobileMode) and (not narrowTouch)
 			zenBtn.Visible = showFullRight
 			toggleSidebarBtn.Visible = showFullRight
 			togglePanelBtn.Visible = showFullRight
 			splitEditorBtn.Visible = showFullRight
 			compactMoreBtn.Visible = not showFullRight
-			vaultBtn.Visible = not isUltraCompact
-			if compactTouchMode and currentBarWidth < 460 then
-				-- Ultra-narrow touch bars move the AI and resize toggles into the
-				-- overflow menu so the remaining controls can grow to finger size.
+			vaultBtn.Visible = (not isUltraCompact) and (not mobileMode) and (not narrowTouch)
+			if mobileMode or narrowTouch then
 				aiChatBtn.Visible = false
 				resizeModeBtn.Visible = false
+				mobileToggleBtn.Visible = false
 			else
 				aiChatBtn.Visible = true
 				resizeModeBtn.Visible = true
+				mobileToggleBtn.Visible = true
 			end
 
 			-- Touch targets: on compact touch viewports the title-bar controls were
 			-- sized for a mouse cursor. Widen them as far as the bar width allows so
 			-- they stay reachable with a finger.
-			if compactTouchMode then
+			-- Touch layouts (compact touch Desktop Mode and Acode Mobile Mode)
+			-- enlarge every title-bar control so it can be hit with a finger.
+			if compactTouchMode or mobileMode then
 				local visibleControls, naturalTotal = {}, 0
 				for _, control in ipairs(touchControls) do
 					if control.btn.Visible then
@@ -652,12 +661,17 @@ return function(env)
 					end
 				end
 				local count = #visibleControls
+				-- The bar is 48px tall on compact touch and 38px in Acode Mode, so
+				-- the reachable control height follows the bar height.
+				local minTouchH = math.min(44, h - 2)
 				if count > 0 then
 					-- The right cluster may only use the space the left cluster
 					-- leaves behind, otherwise widened touch targets would overlap
 					-- the drawer or the compact menu button.
-					local leftReserved = drawerBtn.Position.X.Offset + drawerBtn.Size.X.Offset
-						+ 4 + compactMenuBtn.Size.X.Offset + 8
+					local leftReserved = drawerBtn.Position.X.Offset
+					if drawerBtn.Visible then leftReserved = leftReserved + drawerBtn.Size.X.Offset end
+					if compactMenuBtn.Visible then leftReserved = leftReserved + 4 + compactMenuBtn.Size.X.Offset end
+					leftReserved = leftReserved + 8
 					local budget = math.max(count * 26, currentBarWidth - leftReserved - 10)
 					local target = 44
 					local extra = budget - naturalTotal
@@ -667,9 +681,7 @@ return function(env)
 					target = math.max(26, math.min(44, target))
 					for _, control in ipairs(visibleControls) do
 						local width = math.max(control.natural, target)
-						-- Touch targets keep a 44px height so they can be hit with
-						-- a finger; the mouse-sized 22-26px bars stay untouched.
-						local height = math.min(h - 2, math.max(control.naturalHeight, 44))
+						local height = math.min(h - 2, math.max(control.naturalHeight, minTouchH))
 						control.btn.Size = UDim2.fromOffset(width, height)
 						if control.holder then
 							control.holder.Position = UDim2.fromOffset(math.floor((width - 16) / 2), math.floor((height - 16) / 2))
@@ -677,12 +689,14 @@ return function(env)
 					end
 				end
 				opacityIconSlot.Position = UDim2.fromOffset(5, math.floor((opacityBtn.Size.Y.Offset - 14) * 0.5))
-				drawerBtn.Size = UDim2.fromOffset(44, 44)
-				drawerBtn.Position = UDim2.fromOffset(4, math.floor((h - 44) * 0.5))
-				compactMenuBtn.Size = UDim2.fromOffset(math.max(48, compactMenuBtn.Size.X.Offset), 44)
+				local drawerW = compactTouchMode and 44 or 34
+				local drawerH = math.min(h - 2, 44)
+				drawerBtn.Size = UDim2.fromOffset(drawerW, drawerH)
+				drawerBtn.Position = UDim2.fromOffset(4, math.floor((h - drawerH) * 0.5))
+				compactMenuBtn.Size = UDim2.fromOffset(math.max(48, compactMenuBtn.Size.X.Offset), math.min(h - 2, 44))
 				-- Keep the compact menu clear of the widened drawer button.
 				local menuX = drawerBtn.Position.X.Offset + drawerBtn.Size.X.Offset + 4
-				compactMenuBtn.Position = UDim2.fromOffset(menuX, math.floor((h - 44) * 0.5))
+				compactMenuBtn.Position = UDim2.fromOffset(menuX, math.floor((h - math.min(h - 2, 44)) * 0.5))
 			else
 				for _, control in ipairs(touchControls) do
 					control.btn.Size = UDim2.fromOffset(control.natural, control.naturalHeight)

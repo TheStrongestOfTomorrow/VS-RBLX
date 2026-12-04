@@ -404,7 +404,7 @@ return function(env)
 			sideBarFrame.BackgroundTransparency = drawerLayout and math.min(0.15, bgTrans) or bgTrans
 			local effTitleH = mobileMode and 38 or (compactTouch and 48 or TITLE_H)
 			local effTabH = (mobileMode or compactTouch) and 45 or TAB_H
-			local effCrumbH = compactTouch and 30 or CRUMB_H
+			local effCrumbH = (compactTouch or mobileMode) and 30 or CRUMB_H
 			local showStatus = (not zenMode) and (not mobileMode) and (not compactTouch)
 			local effStatusH = showStatus and STATUS_H or 0
 			local bodyAvailH = math.max(0, winH - effTitleH - effStatusH)

@@ -2377,12 +2377,21 @@ check("16. Compact Touch Layout Audit: title-bar targets, toast placement and ru
 	touchApi.setMobileMode(false, { silent = true })
 
 	-- Title-bar controls grow to finger-friendly sizes on a compact touch bar.
-	local rightControls = { "MobileModeBtn", "CompactMoreBtn", "MinimizeWindowBtn", "MaximizeWindowBtn", "CloseWindowBtn" }
+	-- Ultra-narrow bars move the secondary toggles into the `\u22ef` overflow menu
+	-- so the remaining controls can reach the full 44px target.
+	local rightControls = { "CompactMoreBtn", "MinimizeWindowBtn", "MaximizeWindowBtn", "CloseWindowBtn" }
 	for _, name in ipairs(rightControls) do
 		local button = HT.byName(name)
 		assertTrue(button ~= nil and button.Visible, name .. " stays reachable on a compact touch bar")
-		assertTrue(button.Size.X.Offset >= 36, name .. " widens to a finger-friendly target on touch")
+		assertTrue(button.Size.X.Offset >= 44, name .. " widens to a finger-friendly target on touch")
 		assertTrue(button.Size.Y.Offset >= 44, name .. " keeps a finger-sized height on touch")
+	end
+	local mobileToggle = HT.byName("MobileModeBtn")
+	assertTrue(mobileToggle ~= nil, "Mobile Mode toggle exists on the title bar")
+	if not mobileToggle.Visible then
+		-- Ultra-narrow bars move the secondary toggles into the overflow menu.
+		local menu = touchApi._env.require("runtime/command_catalog")
+		assertTrue(menu.search("mobile"), "Overflow menu exposes the Mobile Mode toggle on ultra-narrow touch bars")
 	end
 	local drawerButton = HT.byName("MobileDrawerBtn")
 	assertTrue(drawerButton ~= nil and drawerButton.Size.X.Offset >= 44 and drawerButton.Size.Y.Offset >= 44,
