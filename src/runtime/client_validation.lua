@@ -155,6 +155,7 @@ return function(env)
 
 	local states = {}
 	local audit = nil
+	local smoke = nil
 
 	local function nowStamp()
 		return os and os.time and os.time() or 0
@@ -302,6 +303,18 @@ return function(env)
 		return audit
 	end
 
+	-- The most recent in-client interaction smoke run travels with the report.
+	function M.setSmoke(report)
+		smoke = report
+		M.save()
+		M.changed:fire(nil)
+		return true
+	end
+
+	function M.smoke()
+		return smoke
+	end
+
 	function M.report()
 		local progress = M.progress()
 		return {
@@ -311,6 +324,7 @@ return function(env)
 			progress = progress,
 			items = M.items(),
 			audit = audit,
+			smoke = smoke,
 		}
 	end
 
@@ -331,6 +345,13 @@ return function(env)
 			end
 			lines[#lines + 1] = ""
 		end
+		if report.smoke and type(report.smoke.steps) == "table" then
+			lines[#lines + 1] = string.format("In-client interaction smoke: %d/%d interaction checks passed",
+				report.smoke.passed or 0, report.smoke.total or 0)
+			for _, entry in ipairs(report.smoke.steps) do
+				lines[#lines + 1] = string.format("  - [%s] %s - %s", entry.ok and "ok" or "FAIL", tostring(entry.label), tostring(entry.detail))
+			end
+		end
 		if report.audit then
 			lines[#lines + 1] = string.format("Tap-target audit: %d finding(s) over %d checked node(s)%s",
 				#(report.audit.findings or {}), report.audit.checked or 0,
@@ -347,6 +368,7 @@ return function(env)
 			version = 1,
 			states = states,
 			audit = audit,
+			smoke = smoke,
 			savedAt = nowStamp(),
 		}
 		local encoded = util.jsonEncode(payload)
@@ -383,6 +405,11 @@ return function(env)
 			audit = decoded.audit
 		else
 			audit = nil
+		end
+		if type(decoded.smoke) == "table" and type(decoded.smoke.steps) == "table" then
+			smoke = decoded.smoke
+		else
+			smoke = nil
 		end
 		M.changed:fire(nil)
 		return true

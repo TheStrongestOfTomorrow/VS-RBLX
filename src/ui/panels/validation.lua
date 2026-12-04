@@ -14,6 +14,7 @@ return function(env)
 	local hitAudit = env.require("runtime/hit_audit")
 	local uaiAdapter = env.require("ai/uai_adapter")
 	local extensionHub = env.require("runtime/extension_hub")
+	local clientSmoke = env.require("runtime/client_smoke")
 
 	local ROW_HEIGHT = 122
 	local REPORT_FILE = "validation/client_report.txt"
@@ -230,6 +231,31 @@ return function(env)
 		})
 
 		P.button(toolbar, {
+			name = "ValidationSmokeBtn",
+			size = UDim2.fromOffset(118, 26),
+			bg = theme.color.inputBg,
+			hoverBg = theme.color.accent,
+			text = "Run smoke test",
+			textSize = 11,
+			radius = 4,
+			order = 2,
+			zIndex = 242,
+			onClick = function()
+				local ctx = opts.smokeContext
+				if type(ctx) ~= "table" then
+					overlay.toast("The smoke runner is unavailable in this build", "bad", 4)
+					return
+				end
+				local report = clientSmoke.run(ctx)
+				checklist.setSmoke(report)
+				local okCount = report.passed or 0
+				summary.Text = string.format("In-client smoke: %d/%d interaction checks passed", okCount, report.total or 0)
+				summary.TextColor3 = (report.failed or 0) > 0 and theme.color.warn or theme.color.good
+				overlay.toast(summary.Text, (report.failed or 0) > 0 and "warn" or "good", 5)
+			end,
+		})
+
+		P.button(toolbar, {
 			name = "ValidationUaiProbeBtn",
 			size = UDim2.fromOffset(104, 26),
 			bg = theme.color.inputBg,
@@ -237,7 +263,7 @@ return function(env)
 			text = "Probe UAI",
 			textSize = 11,
 			radius = 4,
-			order = 2,
+			order = 3,
 			zIndex = 242,
 			onClick = function()
 				-- Read-only probe: it never downloads, compiles, or starts Project UAI.
@@ -257,7 +283,7 @@ return function(env)
 			text = "Open extension detail",
 			textSize = 11,
 			radius = 4,
-			order = 3,
+			order = 4,
 			zIndex = 242,
 			onClick = function()
 				local extensions = opts.extensions
@@ -284,7 +310,7 @@ return function(env)
 			text = "Export report",
 			textSize = 11,
 			radius = 4,
-			order = 4,
+			order = 5,
 			zIndex = 242,
 			onClick = function()
 				local text = checklist.exportText()
@@ -305,7 +331,7 @@ return function(env)
 			text = "Reset all",
 			textSize = 11,
 			radius = 4,
-			order = 5,
+			order = 6,
 			zIndex = 242,
 			onClick = function()
 				checklist.resetAll()
@@ -322,7 +348,7 @@ return function(env)
 			text = "Close",
 			textSize = 11,
 			radius = 4,
-			order = 6,
+			order = 7,
 			zIndex = 242,
 			onClick = function()
 				overlay.closeModal()

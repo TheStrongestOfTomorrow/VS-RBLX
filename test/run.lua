@@ -2402,6 +2402,63 @@ check("16. Compact Touch Layout Audit: title-bar targets, toast placement and ru
 	touchApi.destroy()
 end)
 
+check("17. In-Client Interaction Smoke Runner: viewlets, panels, dialogs, UAI probe and audit", function()
+	local HS = mockEnv.new({
+		width = 1280,
+		height = 800,
+		touch = true,
+		context = { skipFirstBootPrompts = true },
+	})
+	local smokeApi, smokeBootErr = HS.boot("dist/vsrblx.lua")
+	assertTrue(smokeApi ~= nil, "Booted smoke-runner fixture: " .. tostring(smokeBootErr))
+
+	local smokeModule = smokeApi.clientSmoke
+	assertTrue(type(smokeModule) == "table" and type(smokeModule.run) == "function", "SDK exposes the in-client smoke runner")
+
+	local ctx = {
+		root = HS.screen(),
+		commands = smokeApi._env.require("runtime/command_catalog"),
+		responsive = smokeApi._env.require("ui/responsive"),
+		codeStore = smokeApi._env.require("runtime/code_store"),
+		window = smokeApi.app.window,
+		overlay = smokeApi._env.require("ui/overlay"),
+		uaiAdapter = smokeApi.uaiAdapter,
+		hitAudit = smokeApi.hitAudit,
+	}
+	local report = smokeModule.run(ctx)
+	assertTrue(type(report) == "table" and type(report.steps) == "table", "Smoke runner returns a step report")
+	assertTrue(report.total >= 8, "Smoke runner covers the client interaction surface")
+
+	local byId = {}
+	for _, step in ipairs(report.steps) do
+		byId[step.id] = step
+	end
+	for _, id in ipairs({ "window.visible", "viewlet.switch", "ai.sidebar", "panel.toggle", "editor.split", "play.dock", "palette.open", "modal.bounds", "uai.probe", "layout.audit" }) do
+		assertTrue(byId[id] ~= nil, "Smoke runner records the " .. id .. " step")
+	end
+	assertTrue(byId["window.visible"].ok, "Workbench window is visible inside the viewport")
+	assertTrue(byId["viewlet.switch"].ok, "Workspace viewlet opens during the smoke run")
+	assertTrue(byId["panel.toggle"].ok, "Bottom panel toggles during the smoke run")
+	assertTrue(byId["editor.split"].ok, "Split editor keeps a positive editor lane")
+	assertTrue(byId["play.dock"].ok, "Play-While-Coding dock stays inside the safe area")
+	assertTrue(byId["palette.open"].ok, "Command palette opens during the smoke run")
+	assertTrue(byId["modal.bounds"].ok, "Prompt dialog stays inside the viewport")
+	assertTrue(byId["uai.probe"].ok, "UAI probe runs without starting Project UAI")
+	assertTrue(byId["layout.audit"].ok, "Runtime layout audit runs during the smoke pass")
+	assertTrue(report.failed == 0, "Smoke run reports no failed interaction checks")
+
+	-- The smoke report travels with the checklist and its export.
+	local checklist = smokeApi.clientValidation
+	checklist.setSmoke(report)
+	assertTrue(checklist.smoke() ~= nil, "Checklist keeps the latest smoke report")
+	local exportText = checklist.exportText()
+	assertTrue(exportText:find("In-client interaction smoke", 1, true) ~= nil, "Export includes the smoke summary")
+	assertTrue(exportText:find("interaction checks passed", 1, true) ~= nil, "Export includes the smoke pass count")
+	assertTrue(smokeModule.summarize(report):find("interaction checks passed", 1, true) ~= nil, "Smoke summary is human readable")
+
+	smokeApi.destroy()
+end)
+
 io.write(string.format("\nTest Summary: %d passed, %d failed\n", passed, failed))
 if failed > 0 then
 	os.exit(1)

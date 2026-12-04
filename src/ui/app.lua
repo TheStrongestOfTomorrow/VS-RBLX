@@ -747,7 +747,20 @@ return function(env)
 				win.toggle()
 			end)
 			reg("workbench.clientValidation", "Roblox Client Validation Checklist & Tap Audit", "View", nil, function()
-				validationPanel.open({ root = screenGui, extensions = viewlets.extensions })
+				validationPanel.open({
+					root = screenGui,
+					extensions = viewlets.extensions,
+					smokeContext = {
+						root = screenGui,
+						commands = commands,
+						responsive = responsive,
+						codeStore = codeStore,
+						window = win,
+						overlay = overlay,
+						uaiAdapter = env.require("ai/uai_adapter"),
+						hitAudit = env.require("runtime/hit_audit"),
+					},
+				})
 			end, { "workbench.validation" })
 			reg("window.maximize", "Toggle Maximize / Restore Window", "Window", "F11", function()
 				win.toggleMaximise()
