@@ -28,15 +28,25 @@ return function(env)
 		skip = theme.color.warn,
 	}
 
-	local M = { lastAudit = nil, lastSummary = nil, lastHeader = nil }
+	local M = {
+		lastAudit = nil,
+		lastSummary = nil,
+		lastHeader = nil,
+		lastBackdrop = nil,
+		summaryText = nil,
+		summaryColor = nil,
+	}
 
 	-- The smoke runner opens and closes its own dialogs, which also closes this
-	-- modal. The panel can be reopened, so the summary and progress labels are
-	-- tracked on the module and always written through these helpers.
+	-- modal. The panel reopens itself afterwards, so the summary and progress
+	-- labels are tracked on the module and always written through these
+	-- helpers; the last summary text is restored on the reopened panel.
 	local function setSummary(text, color)
+		M.summaryText = tostring(text or "")
+		if color then M.summaryColor = color end
 		local label = M.lastSummary
 		if not label then return end
-		label.Text = tostring(text or "")
+		label.Text = M.summaryText
 		if color then label.TextColor3 = color end
 	end
 
@@ -44,6 +54,7 @@ return function(env)
 		local label = M.lastHeader
 		if not label then return end
 		label.Text = tostring(text or "")
+		label.TextColor3 = theme.color.muted
 	end
 
 	local function statusColor(status)
@@ -55,12 +66,6 @@ return function(env)
 		return string.format("Reviewed %d/%d - pass %d, fail %d, skip %d, pending %d",
 			progress.reviewed, progress.total, progress.passed, progress.failed,
 			progress.skipped, progress.pending)
-	end
-
-	local function refreshHeader(header, summary)
-		header.Text = progressText()
-		header.TextColor3 = theme.color.muted
-		if summary then summary.Text = summary end
 	end
 
 	local function buildRow(parent, item, order)
@@ -180,6 +185,7 @@ return function(env)
 		if not overlay.layer then return false end
 		local card, backdrop = overlay.openModal("ClientValidationModal", 620, 520)
 		if not card then return false end
+		M.lastBackdrop = backdrop
 		P.pad(card, 10, 12, 10, 12)
 
 		P.label(card, {
@@ -222,13 +228,14 @@ return function(env)
 
 		M.lastSummary = summary
 		M.lastHeader = header
+		-- A reopened panel keeps the result of the last run visible.
+		if M.summaryText then
+			summary.Text = M.summaryText
+			if M.summaryColor then summary.TextColor3 = M.summaryColor end
+		end
 
 		local function rebuild()
-			local progress = checklist.progress()
-			refreshHeader(header)
-			setHeader(string.format("Reviewed %d/%d - pass %d, fail %d, skip %d, pending %d",
-				progress.reviewed, progress.total, progress.passed, progress.failed,
-				progress.skipped, progress.pending))
+			setHeader(progressText())
 		end
 
 		-- The 24px accessibility floor only applies where the workbench runs its
@@ -293,9 +300,10 @@ return function(env)
 			if type(ctx) ~= "table" then return nil end
 			local report = clientSmoke.run(ctx)
 			checklist.setSmoke(report)
-			-- The smoke runner closes the dialogs it opens, which also tears down
-			-- this modal; reopen it so the reviewer keeps their place.
-			if overlay.activeModal == nil then
+			-- The smoke runner opens and closes its own dialogs, which also
+			-- tears down this modal; reopen it so the reviewer keeps their
+			-- place and the checklist stays on screen.
+			if not M.lastBackdrop or M.lastBackdrop.Parent == nil then
 				M.open(opts)
 			end
 			return report

@@ -2360,6 +2360,13 @@ check("15. Client Validation Kit: checklist model, persistence, tap-target audit
 		and combined.Text:find("UAI", 1, true) ~= nil, "Run-all action summarises the audit, smoke run and UAI probe")
 	assertTrue(checklist.smoke() ~= nil, "The run-all action records the smoke report")
 
+	-- Copy report puts the whole review report on the clipboard.
+	local clipboard = validationApi._env.require("runtime/clipboard")
+	HV.click(HV.byName("ValidationCopyBtn"))
+	local copied = clipboard.get(1)
+	assertTrue(type(copied) == "string" and copied:find("Roblox-client validation report", 1, true) ~= nil,
+		"The copy-report action puts the validation report on the clipboard")
+
 	-- The status bar keeps the remaining client gates visible.
 	local badge = HV.byName("ClientChecksBadge")
 	assertTrue(badge ~= nil, "Status bar shows the client validation progress badge")
