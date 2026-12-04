@@ -16,6 +16,7 @@ return function(env)
 	local gitState = env.require("runtime/git_state")
 	local githubSync = env.require("tools/github_sync")
 	local commands = env.require("runtime/command_catalog")
+	local clientValidation = env.require("runtime/client_validation")
 
 	local M = {}
 
@@ -114,6 +115,27 @@ return function(env)
 			zIndex = 32,
 			onClick = function() commands.run("view.todos") end,
 		})
+
+		-- Roblox-client validation progress: the remaining v3 gates are only
+		-- closable in a real client, so the status bar keeps them visible.
+		local clientChecksBtn = P.button(leftRow, {
+			name = "ClientChecksBadge",
+			size = UDim2.fromOffset(104, h),
+			color = theme.color.statusBarText,
+			textSize = 11,
+			text = "🧪 0/0 checks",
+			order = 7,
+			zIndex = 32,
+			onClick = function() commands.run("workbench.clientValidation") end,
+		})
+
+		local function refreshClientChecks()
+			local progress = clientValidation.progress()
+			clientChecksBtn.Text = string.format("🧪 %d/%d checks", progress.reviewed, progress.total)
+			clientChecksBtn.TextColor3 = progress.pending > 0 and theme.color.warn or theme.color.good
+		end
+		refreshClientChecks()
+		clientValidation.changed:connect(refreshClientChecks)
 
 		local rightRow = P.frame(bar, {
 			name = "StatusRight",
@@ -216,6 +238,7 @@ return function(env)
 
 			local _, errs, warns = diagnostics.all()
 			problemsBtn.Text = string.format("⊗ %d  ⚠ %d", errs, warns)
+			refreshClientChecks()
 
 			local _, todoCounts = todoScanner.scanAll()
 			todosBtn.Text = string.format("✓ %d TODO", todoCounts.total or 0)
@@ -231,7 +254,7 @@ return function(env)
 		theme.changed:connect(function()
 			bar.BackgroundColor3 = theme.color.statusBar
 			hostPill.BackgroundColor3 = theme.color.statusBarRemote
-			for _, w in ipairs({ hostPill, branchBtn, syncBtn, pickerBtn, problemsBtn, todosBtn, cursorLbl, indentBtn, utfLbl, langBtn }) do
+			for _, w in ipairs({ hostPill, branchBtn, syncBtn, pickerBtn, problemsBtn, todosBtn, clientChecksBtn, cursorLbl, indentBtn, utfLbl, langBtn }) do
 				w.TextColor3 = theme.color.statusBarText
 			end
 		end)
@@ -249,6 +272,7 @@ return function(env)
 			utfLbl.Visible = not medium
 			indentBtn.Visible = not ultra
 			hostPill.Visible = not (w < 380)
+			clientChecksBtn.Visible = not medium
 			if ultra then
 				leftRow.Size = UDim2.new(0.52, 0, 1, 0)
 				rightRow.Size = UDim2.new(0.48, -6, 1, 0)

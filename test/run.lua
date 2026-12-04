@@ -2327,6 +2327,12 @@ check("15. Client Validation Kit: checklist model, persistence, tap-target audit
 	HV.click(HV.byName("ValidationRunAuditBtn"))
 	assertTrue(HV.byName("ValidationAuditSummary").Text:find("node", 1, true) ~= nil, "Audit action summarises the measured workbench")
 
+	-- The status bar keeps the remaining client gates visible.
+	local badge = HV.byName("ClientChecksBadge")
+	assertTrue(badge ~= nil, "Status bar shows the client validation progress badge")
+	assertTrue(badge.Text:find("checks", 1, true) ~= nil, "Client checks badge labels the progress")
+	assertTrue(badge.Text:find("/" .. #checklist.items(), 1, true) ~= nil, "Client checks badge lists the full checklist size")
+
 	-- The UAI probe reports the current client state without starting Project UAI.
 	HV.click(HV.byName("ValidationUaiProbeBtn"))
 	local probeText = HV.byName("ValidationAuditSummary").Text
