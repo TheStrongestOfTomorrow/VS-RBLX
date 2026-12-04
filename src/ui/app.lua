@@ -30,6 +30,7 @@ return function(env)
 	local vaultModal = env.require("ui/panels/vault_modal")
 	local aiChatMod = env.require("ui/panels/ai_chat")
 	local guiBuilder = env.require("ui/panels/gui_builder")
+	local validationPanel = env.require("ui/panels/validation")
 	local taskManager = env.require("runtime/task_manager")
 
 	local util = env.require("runtime/util")
@@ -401,8 +402,9 @@ return function(env)
 			if secondaryTabs.setTouchDesktopMode then secondaryTabs.setTouchDesktopMode(compactTouch) end
 			local bgTrans = 1.0 - win.opacity
 			sideBarFrame.BackgroundTransparency = drawerLayout and math.min(0.15, bgTrans) or bgTrans
-			local effTitleH = mobileMode and 38 or TITLE_H
-			local effTabH = mobileMode and 42 or (compactTouch and 38 or TAB_H)
+			local effTitleH = mobileMode and 38 or (compactTouch and 48 or TITLE_H)
+			local effTabH = (mobileMode or compactTouch) and 45 or TAB_H
+			local effCrumbH = (compactTouch or mobileMode) and 30 or CRUMB_H
 			local showStatus = (not zenMode) and (not mobileMode) and (not compactTouch)
 			local effStatusH = showStatus and STATUS_H or 0
 			local bodyAvailH = math.max(0, winH - effTitleH - effStatusH)
@@ -413,11 +415,13 @@ return function(env)
 			workbenchBody.Size = UDim2.new(1, 0, 0, bodyAvailH)
 
 			primaryBreadcrumbs.root.Position = UDim2.fromOffset(0, effTabH)
-			primaryBody.Position = UDim2.fromOffset(0, effTabH + CRUMB_H)
-			primaryBody.Size = UDim2.new(1, 0, 1, -(effTabH + CRUMB_H))
+			primaryBody.Position = UDim2.fromOffset(0, effTabH + effCrumbH)
+			primaryBody.Size = UDim2.new(1, 0, 1, -(effTabH + effCrumbH))
 			secondaryBreadcrumbs.root.Position = UDim2.fromOffset(0, effTabH)
-			secondaryBody.Position = UDim2.fromOffset(0, effTabH + CRUMB_H)
-			secondaryBody.Size = UDim2.new(1, 0, 1, -(effTabH + CRUMB_H))
+			secondaryBody.Position = UDim2.fromOffset(0, effTabH + effCrumbH)
+			secondaryBody.Size = UDim2.new(1, 0, 1, -(effTabH + effCrumbH))
+			if primaryBreadcrumbs.setHeight then primaryBreadcrumbs.setHeight(effCrumbH) end
+			if secondaryBreadcrumbs.setHeight then secondaryBreadcrumbs.setHeight(effCrumbH) end
 
 			local showAct = (not zenMode) and (not drawerLayout)
 			if actBar then
@@ -745,6 +749,23 @@ return function(env)
 			reg("workbench.toggleWindow", "Show / Hide VS-RBLX Window", "Window", "RightShift", function()
 				win.toggle()
 			end)
+			reg("workbench.clientValidation", "Roblox Client Validation Checklist & Tap Audit", "View", nil, function()
+				validationPanel.open({
+					root = screenGui,
+					extensions = viewlets.extensions,
+					smokeContext = {
+						root = screenGui,
+						commands = commands,
+						responsive = responsive,
+						codeStore = codeStore,
+						window = win,
+						overlay = overlay,
+						uaiAdapter = env.require("ai/uai_adapter"),
+						hitAudit = env.require("runtime/hit_audit"),
+						checklist = env.require("runtime/client_validation"),
+					},
+				})
+			end, { "workbench.validation" })
 			reg("window.maximize", "Toggle Maximize / Restore Window", "Window", "F11", function()
 				win.toggleMaximise()
 			end)

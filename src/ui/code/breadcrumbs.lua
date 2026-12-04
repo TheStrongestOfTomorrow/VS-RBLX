@@ -92,6 +92,14 @@ return function(env)
 		return {
 			root = bar,
 			refresh = refresh,
+			-- Compact touch layouts give the breadcrumb trail a finger-sized row
+			-- so the path button stays tappable instead of being a 22px sliver.
+			setHeight = function(value)
+				local newH = math.max(1, math.floor(tonumber(value) or h))
+				if newH == h then return end
+				h = newH
+				bar.Size = UDim2.new(1, 0, 0, h)
+			end,
 		}
 	end
 

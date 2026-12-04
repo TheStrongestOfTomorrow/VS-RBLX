@@ -7,6 +7,7 @@ return function(env)
 		url = "https://raw.githubusercontent.com/Project-Ptolemy/ProjectUAI/main/dist/uai.lua",
 		minimumSdk = "1.1.0",
 	}
+	local opening = false
 
 	local function globalUai()
 		local getter = caps.fn and caps.fn.getgenv
@@ -73,7 +74,7 @@ return function(env)
 		}
 	end
 
-	function M.open()
+	local function openImpl()
 		local state = M.inspect()
 		local handle = state.handle
 		if state.status == "incompatible" or state.status == "stopped" then return false, state.reason, state end
@@ -98,6 +99,14 @@ return function(env)
 			})
 			if not okStart then return false, "Project UAI failed during startup: " .. tostring(result), state end
 			handle = type(result) == "table" and result or globalUai()
+			if type(handle) ~= "table" then
+				local pending = {
+					compatible = false,
+					status = "pending",
+					reason = "Project UAI has not published a ready client. Finish any UAI storage/unlock prompt, then try again. If none is open, inspect UAI's startup/ownership state. No request was sent.",
+				}
+				return false, pending.reason, pending
+			end
 			state = M.inspect(handle)
 			if not state.compatible then return false, state.reason or "Project UAI did not expose the required public SDK.", state end
 		end
@@ -109,6 +118,25 @@ return function(env)
 			return false, tostring(reason or "Project UAI did not admit the request; complete its setup/unlock in its own UI."), state
 		end
 		return true, "Opened Project UAI " .. tostring(state.version) .. " (SDK " .. tostring(state.sdkVersion) .. "). UAI remains responsible for its own updates.", state
+	end
+
+	function M.open()
+		if opening then
+			return false, "Project UAI is already starting. Finish its setup/unlock flow before trying again.", {
+				compatible = false,
+				status = "pending",
+			}
+		end
+		opening = true
+		local ok, opened, message, state = pcall(openImpl)
+		opening = false
+		if not ok then
+			return false, "Project UAI integration failed safely: " .. tostring(opened), {
+				compatible = false,
+				status = "error",
+			}
+		end
+		return opened, message, state
 	end
 
 	return M

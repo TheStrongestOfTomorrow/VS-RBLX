@@ -15,6 +15,7 @@ return function(env)
 	local codeStore = env.require("runtime/code_store")
 	local http = env.require("net/http")
 	local terminalCmds = env.require("tools/terminal_cmds")
+	local responsive = env.require("ui/responsive")
 
 	local M = {}
 
@@ -40,9 +41,20 @@ return function(env)
 			zIndex = 21,
 		})
 
+		-- Touch devices get a taller panel header so the panel tabs and actions
+		-- stay reachable with a finger.
+		local touchTargets = false
+		pcall(function()
+			touchTargets = responsive.isTouchDevice() == true
+		end)
+		local headerH = touchTargets and 48 or 28
+		local actionH = touchTargets and 44 or 22
+		local sessionH = touchTargets and 44 or 22
+		local promptH = touchTargets and 44 or 28
+
 		local header = P.frame(root, {
 			name = "PanelHeader",
-			size = UDim2.new(1, 0, 0, 28),
+			size = UDim2.new(1, 0, 0, headerH),
 			pos = UDim2.fromOffset(0, 1),
 			bg = theme.color.panelHeader,
 			zIndex = 21,
@@ -50,7 +62,7 @@ return function(env)
 
 		local tabRow = P.scroll(header, {
 			name = "PanelHeaderTabs",
-			size = UDim2.new(1, -112, 1, 0),
+			size = UDim2.new(1, -(touchTargets and 162 or 112), 1, 0),
 			pos = UDim2.fromOffset(6, 0),
 			direction = Enum.ScrollingDirection.X,
 			autoCanvas = Enum.AutomaticSize.X,
@@ -64,22 +76,22 @@ return function(env)
 
 		local bodyArea = P.frame(root, {
 			name = "PanelBody",
-			size = UDim2.new(1, 0, 1, -29),
-			pos = UDim2.fromOffset(0, 29),
+			size = UDim2.new(1, 0, 1, -(headerH + 1)),
+			pos = UDim2.fromOffset(0, headerH + 1),
 			zIndex = 21,
 		})
 		bodyArea.BackgroundTransparency = 1
 
 		local rightBtns = P.frame(header, {
-			size = UDim2.fromOffset(102, 28),
-			pos = UDim2.new(1, -106, 0, 0),
+			size = UDim2.fromOffset(touchTargets and 152 or 102, headerH),
+			pos = UDim2.new(1, -(touchTargets and 156 or 106), 0, 0),
 			zIndex = 22,
 		})
 		P.list(rightBtns, Enum.FillDirection.Horizontal, 4, Enum.HorizontalAlignment.Right, Enum.VerticalAlignment.Center)
 
 		local newTermBtn = P.button(rightBtns, {
 			name = "NewTerminalSessionBtn",
-			size = UDim2.fromOffset(24, 22),
+			size = UDim2.fromOffset(touchTargets and 44 or 24, actionH),
 			text = "+",
 			bold = true,
 			textSize = 13,
@@ -94,7 +106,7 @@ return function(env)
 
 		P.button(rightBtns, {
 			name = "ClearPanelBtn",
-			size = UDim2.fromOffset(38, 22),
+			size = UDim2.fromOffset(touchTargets and 46 or 38, actionH),
 			text = "Clear",
 			textSize = 11,
 			color = theme.color.muted,
@@ -109,7 +121,7 @@ return function(env)
 		})
 		P.button(rightBtns, {
 			name = "HidePanelBtn",
-			size = UDim2.fromOffset(24, 22),
+			size = UDim2.fromOffset(touchTargets and 44 or 24, actionH),
 			text = "✕",
 			textSize = 11,
 			color = theme.color.muted,
@@ -241,7 +253,7 @@ return function(env)
 		local termPane = P.frame(bodyArea, { name = "TerminalView", size = UDim2.fromScale(1, 1), visible = false, zIndex = 22 })
 		local sessionBar = P.frame(termPane, {
 			name = "TerminalSessionBar",
-			size = UDim2.new(1, 0, 0, 22),
+			size = UDim2.new(1, 0, 0, sessionH),
 			bg = theme.color.sideBarHeader,
 			zIndex = 23,
 		})
@@ -250,8 +262,8 @@ return function(env)
 
 		local termScroll = P.scroll(termPane, {
 			name = "TerminalScroll",
-			size = UDim2.new(1, 0, 1, -52),
-			pos = UDim2.fromOffset(0, 22),
+			size = UDim2.new(1, 0, 1, -(sessionH + promptH + 2)),
+			pos = UDim2.fromOffset(0, sessionH),
 			zIndex = 23,
 		})
 		P.pad(termScroll, 6, 10, 4, 10)
@@ -259,13 +271,13 @@ return function(env)
 
 		local promptRow = P.frame(termPane, {
 			name = "TerminalInputBar",
-			size = UDim2.new(1, 0, 0, 28),
-			pos = UDim2.new(0, 0, 1, -28),
+			size = UDim2.new(1, 0, 0, promptH),
+			pos = UDim2.new(0, 0, 1, -promptH),
 			bg = theme.color.sideBar,
 			zIndex = 23,
 		})
 		local promptGlyph = P.label(promptRow, {
-			size = UDim2.fromOffset(108, 28),
+			size = UDim2.fromOffset(108, promptH),
 			pos = UDim2.fromOffset(8, 0),
 			text = "default:~ ❯",
 			mono = true,
@@ -277,16 +289,16 @@ return function(env)
 		})
 		local _, termInput = P.input(promptRow, {
 			name = "TerminalCommandInput",
-			size = UDim2.new(1, -168, 0, 24),
-			pos = UDim2.fromOffset(118, 2),
+			size = UDim2.new(1, -168, 0, touchTargets and 40 or 24),
+			pos = UDim2.fromOffset(118, math.floor((promptH - (touchTargets and 40 or 24)) * 0.5)),
 			mono = true,
 			placeholder = "Type command (help, ls -l, tree, git diff, rblx services, bundle...)",
 			zIndex = 24,
 		})
 		local tabCompBtn = P.button(promptRow, {
 			name = "TerminalAutocompleteBtn",
-			size = UDim2.fromOffset(42, 22),
-			pos = UDim2.new(1, -46, 0, 3),
+			size = UDim2.fromOffset(touchTargets and 44 or 42, touchTargets and 44 or 22),
+			pos = UDim2.new(1, -46, 0, math.floor((promptH - (touchTargets and 44 or 22)) * 0.5)),
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.hover,
 			text = "Tab ⇥",
@@ -354,7 +366,7 @@ return function(env)
 		local function updateTabButtonWidth(btn, txt)
 			if not btn then return end
 			btn.Text = txt
-			btn.Size = UDim2.fromOffset(#txt * 7 + 16, 26)
+			btn.Size = UDim2.fromOffset(#txt * 7 + (touchTargets and 30 or 16), touchTargets and 44 or 26)
 		end
 
 		local function renderProblems()
@@ -541,14 +553,14 @@ return function(env)
 				local isCur = (sess.id == terminalCmds.activeSessionId)
 				local chip = P.frame(sessionBar, {
 					name = "TermSession_" .. sess.id,
-					size = UDim2.fromOffset(#sess.title * 7 + 34, 18),
+					size = UDim2.fromOffset(#sess.title * 7 + (touchTargets and 50 or 34), touchTargets and 44 or 18),
 					bg = isCur and theme.color.accent or theme.color.inputBg,
 					radius = 3,
 					order = idx,
 					zIndex = 24,
 				})
 				P.button(chip, {
-					size = UDim2.new(1, -18, 1, 0),
+					size = UDim2.new(1, touchTargets and -34 or -18, 1, 0),
 					pos = UDim2.fromOffset(4, 0),
 					alignX = Enum.TextXAlignment.Left,
 					mono = true,
@@ -563,8 +575,8 @@ return function(env)
 				})
 				P.button(chip, {
 					name = "CloseTermSession_" .. sess.id,
-					size = UDim2.fromOffset(16, 16),
-					pos = UDim2.new(1, -17, 0, 1),
+					size = UDim2.fromOffset(touchTargets and 28 or 16, touchTargets and 28 or 16),
+					pos = UDim2.new(1, touchTargets and -29 or -17, 0, touchTargets and 8 or 1),
 					text = "✕",
 					textSize = 9,
 					color = isCur and Color3.fromRGB(255, 255, 255) or theme.color.muted,
@@ -656,7 +668,7 @@ return function(env)
 		for idx, spec in ipairs(TABS) do
 			local btn = P.button(tabRow, {
 				name = "PanelTab_" .. spec.id,
-				size = UDim2.fromOffset(#spec.label * 7 + 18, 26),
+				size = UDim2.fromOffset(#spec.label * 7 + (touchTargets and 30 or 18), touchTargets and 44 or 26),
 				text = spec.label,
 				bold = true,
 				textSize = 11,

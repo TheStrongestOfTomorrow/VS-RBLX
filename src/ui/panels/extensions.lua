@@ -821,9 +821,26 @@ return function(env)
 		theme.changed:connect(renderView)
 		renderView()
 
+		-- Lets the Roblox-Client Validation Kit open a marketplace entry's detail
+		-- modal directly so the detail flow can be reviewed in a real client.
+		local function openDetailsById(extId)
+			local wanted = tostring(extId or ""):lower()
+			for _, rem in ipairs(extensionHub.remoteCatalog or {}) do
+				local manifest = rem.manifest or (rem.scan and rem.scan.manifest) or {}
+				local candidate = tostring(manifest.id or rem.id or ""):lower()
+				if candidate ~= "" and candidate == wanted then
+					local scan = rem.scan or extensionHub.scanSubmission(manifest)
+					openExtensionDetails(rem, scan.manifest or manifest, scan)
+					return true
+				end
+			end
+			return false
+		end
+
 		return {
 			root = root,
 			refresh = renderView,
+			openDetailsById = openDetailsById,
 		}
 	end
 

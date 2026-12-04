@@ -2,6 +2,7 @@
 -- create/rename input with live validation, and right-click disk actions.
 return function(env)
 	local P = env.require("ui/primitives")
+	local responsive = env.require("ui/responsive")
 	local theme = env.require("ui/theme")
 	local icons = env.require("ui/icons")
 	local overlay = env.require("ui/overlay")
@@ -37,6 +38,10 @@ return function(env)
 	end
 
 	function M.new(parent)
+		-- Touch devices get taller file rows so the tree stays tappable.
+		local touchTargets = false
+		pcall(function() touchTargets = responsive.isTouchDevice() == true end)
+		local ROW_H = touchTargets and 34 or 22
 		local expanded = { [""] = true, ["src"] = true, ["web"] = true, ["scripts"] = true }
 		local inlineState = nil
 		local activeInlineBox = nil
@@ -332,7 +337,7 @@ return function(env)
 						local isOpenFolder = entry.isDir and expanded[entry.path] == true
 						local row = P.button(holder, {
 							name = "Tree_" .. entry.name,
-							size = UDim2.new(1, 0, 0, 22),
+							size = UDim2.new(1, 0, 0, ROW_H),
 							bg = isSelected and theme.color.listActive or nil,
 							hoverBg = theme.color.hover,
 							text = "",
@@ -352,7 +357,7 @@ return function(env)
 						local indentPx = 8 + depth * 12
 						if entry.isDir then
 							P.label(row, {
-								size = UDim2.fromOffset(12, 22),
+								size = UDim2.fromOffset(12, ROW_H),
 								pos = UDim2.fromOffset(indentPx, 0),
 								text = isOpenFolder and "▾" or "▸",
 								textSize = 11,
@@ -362,7 +367,7 @@ return function(env)
 						end
 
 						local badge = icons.fileBadge(row, entry.path, entry.isDir, 24, isOpenFolder)
-						badge.Position = UDim2.fromOffset(indentPx + (entry.isDir and 13 or 4), 4)
+						badge.Position = UDim2.fromOffset(indentPx + (entry.isDir and 13 or 4), math.floor((ROW_H - 16) * 0.5))
 
 						local nameX = indentPx + (entry.isDir and 33 or 27)
 						P.label(row, {

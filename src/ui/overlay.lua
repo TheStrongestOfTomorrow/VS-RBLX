@@ -12,6 +12,20 @@ return function(env)
 		activeModal = nil,
 	}
 
+	-- The toast stack has to stay inside the usable viewport: a fixed bottom-right
+	-- offset pushed every notification off-screen on narrow phones.
+	function M.layoutToasts()
+		if not M.toastStack then return end
+		local vp = responsive.usableRect(8)
+		local w = math.min(320, math.max(160, vp.width - 16))
+		local h = math.min(260, math.max(110, vp.height - 16))
+		M.toastStack.Size = UDim2.fromOffset(w, h)
+		M.toastStack.Position = UDim2.fromOffset(
+			math.max(0, vp.x + vp.width - w - 4),
+			math.max(0, vp.y + vp.height - h - 4)
+		)
+	end
+
 	function M.mount(parentScreen)
 		if M.layer then
 			pcall(function() M.layer:Destroy() end)
@@ -28,6 +42,13 @@ return function(env)
 			zIndex = 260,
 		})
 		P.list(M.toastStack, Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Right, Enum.VerticalAlignment.Bottom)
+		M.layoutToasts()
+		if responsive.changed and not M.toastLayoutBound then
+			M.toastLayoutBound = true
+			responsive.changed:connect(function()
+				M.layoutToasts()
+			end)
+		end
 	end
 
 	function M.closeMenu()
@@ -42,6 +63,22 @@ return function(env)
 			pcall(function() M.activeModal:Destroy() end)
 			M.activeModal = nil
 		end
+	end
+
+	-- Dialog buttons have to fit their own label: fixed widths truncated long
+	-- actions such as "Load & Open UAI" or "Import reviewed bundle".
+	local function buttonWidth(label, minimum)
+		local text = tostring(label or "")
+		local estimated = #text * 7 + 24
+		return math.max(minimum or 74, estimated)
+	end
+
+	-- Touch devices need taller dialog actions to stay comfortably tappable.
+	local function actionHeight(defaultHeight)
+		local touch = false
+		local ok, result = pcall(function() return responsive.isTouchDevice() end)
+		if ok then touch = result == true end
+		return touch and math.max(defaultHeight or 26, 44) or (defaultHeight or 26)
 	end
 
 	local function clampModalDims(prefW, prefH)
@@ -339,15 +376,15 @@ return function(env)
 
 		local actions = P.frame(card, {
 			name = "ConfirmActions",
-			size = UDim2.new(1, 0, 0, 28),
-			pos = UDim2.new(0, 0, 1, -28),
+			size = UDim2.new(1, 0, 0, actionHeight(28)),
+			pos = UDim2.new(0, 0, 1, -actionHeight(28)),
 			zIndex = 236,
 		})
 		P.list(actions, Enum.FillDirection.Horizontal, 8, Enum.HorizontalAlignment.Right)
 
 		P.button(actions, {
 			name = "ConfirmCancelBtn",
-			size = UDim2.fromOffset(74, 26),
+			size = UDim2.fromOffset(buttonWidth(spec.cancelText or "Cancel", 74), actionHeight(26)),
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.hover,
 			text = spec.cancelText or "Cancel",
@@ -363,7 +400,7 @@ return function(env)
 		if spec.secondaryText then
 			P.button(actions, {
 				name = "ConfirmSecondaryBtn",
-				size = UDim2.fromOffset(92, 26),
+				size = UDim2.fromOffset(buttonWidth(spec.secondaryText, 92), actionHeight(26)),
 				bg = theme.color.inputBg,
 				hoverBg = theme.color.bad,
 				text = spec.secondaryText,
@@ -379,7 +416,7 @@ return function(env)
 
 		P.button(actions, {
 			name = "ConfirmPrimaryBtn",
-			size = UDim2.fromOffset(96, 26),
+			size = UDim2.fromOffset(buttonWidth(spec.primaryText or "Save", 96), actionHeight(26)),
 			bg = theme.color.accent,
 			hoverBg = theme.color.accentHover,
 			color = Color3.fromRGB(255, 255, 255),
@@ -400,14 +437,16 @@ return function(env)
 
 	function M.toast(message, kind, durationSec)
 		if not M.toastStack then return end
+		M.layoutToasts()
 		local stripeColor = theme.color.accent
 		if kind == "good" then stripeColor = theme.color.good
 		elseif kind == "warn" then stripeColor = theme.color.warn
 		elseif kind == "bad" then stripeColor = theme.color.bad end
 
+		local cardWidth = math.max(140, M.toastStack.Size.X.Offset - 10)
 		local card = P.frame(M.toastStack, {
 			name = "Toast",
-			size = UDim2.fromOffset(310, 44),
+			size = UDim2.fromOffset(cardWidth, 44),
 			bg = theme.color.sideBar,
 			radius = 4,
 			border = theme.color.border,

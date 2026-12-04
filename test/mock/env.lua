@@ -67,6 +67,9 @@ function M.new(opts)
 			Selectable = false,
 			Text = "",
 			PlaceholderText = "",
+			TextSize = 14,
+			TextTruncate = "None",
+			TextScaled = false,
 			Size = dt.UDim2.fromOffset(100, 100),
 			Position = dt.UDim2.fromOffset(0, 0),
 			AnchorPoint = dt.Vector2.new(0, 0),
@@ -219,7 +222,22 @@ function M.new(opts)
 					local txt = tostring(props.Text or "")
 					local lines = 1
 					for _ in txt:gmatch("\n") do lines = lines + 1 end
-					return dt.Vector2.new(#txt * 7, lines * 18)
+					-- Approximate Roblox text metrics: the average glyph is about
+					-- 0.55 * TextSize wide and a line is about 1.25 * TextSize tall.
+					local size = tonumber(props.TextSize) or 14
+					local width = 0
+					for i = 1, #txt do
+						local byte = txt:byte(i)
+						if byte > 240 then
+							width = width + size * 0.9
+							i = i + 3
+						elseif byte > 127 then
+							width = width + size * 0.7
+						else
+							width = width + size * 0.55
+						end
+					end
+					return dt.Vector2.new(width, lines * size * 1.25)
 				end
 				if methods[key] then return methods[key] end
 				if signals[key] then return signals[key] end

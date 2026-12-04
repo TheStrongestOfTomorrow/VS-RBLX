@@ -210,33 +210,48 @@ return function(env)
 			scrollRightBtn.Visible = showArrows
 			saveBtn.Visible = not compact
 			splitBtn.Visible = not compact
-			previewBtn.Size = UDim2.fromOffset(compact and 30 or 64, 26)
+			previewBtn.Size = UDim2.fromOffset(compact and 44 or 64, touchTargets and 44 or 26)
 			previewBtn.Text = compact and "◫" or "◫ Preview"
-
-			local actW = compact and 136 or (showArrows and 254 or 210)
-			actionsBar.Size = UDim2.fromOffset(actW, h - 1)
-			actionsBar.Position = UDim2.new(1, -(actW + 2), 0, 0)
-			tabsScroll.Size = UDim2.new(1, -(actW + 6), 1, -1)
 
 			local activeDoc = codeStore.active(pane)
 			local activeId = activeDoc and activeDoc.id or nil
 			local canPrev = (pane == "primary") and (activeDoc ~= nil) and languages.isPreviewable(activeDoc)
 			previewBtn.Visible = canPrev
-			local actionW = canPrev and 180 or 108
-			tabsScroll.Size = UDim2.new(1, -actionW, 1, -1)
 
-			local btnH = touchTargets and 32 or 26
-			previewBtn.Size = UDim2.fromOffset(68, btnH)
-			runBtn.Size = UDim2.fromOffset(touchTargets and 34 or 30, btnH)
-			saveBtn.Size = UDim2.fromOffset(touchTargets and 40 or 36, btnH)
-			splitBtn.Size = UDim2.fromOffset(touchTargets and 32 or 28, btnH)
+			-- Touch layouts enlarge every editor action so the bar stays tappable.
+			local btnH = touchTargets and 44 or 26
+			newTabBtn.Size = UDim2.fromOffset(touchTargets and 44 or 22, btnH)
+			allTabsBtn.Size = UDim2.fromOffset(touchTargets and 44 or 36, btnH)
+			scrollLeftBtn.Size = UDim2.fromOffset(touchTargets and 44 or 20, btnH)
+			scrollRightBtn.Size = UDim2.fromOffset(touchTargets and 44 or 20, btnH)
+			previewBtn.Size = UDim2.fromOffset(touchTargets and 72 or 68, btnH)
+			runBtn.Size = UDim2.fromOffset(touchTargets and 44 or 30, btnH)
+			saveBtn.Size = UDim2.fromOffset(touchTargets and 46 or 36, btnH)
+			splitBtn.Size = UDim2.fromOffset(touchTargets and 44 or 28, btnH)
+
+			local actW
+			if touchTargets then
+				actW = 0
+				for _, child in ipairs(actionsBar:GetChildren()) do
+					if child:IsA("GuiButton") and child.Visible then
+						actW = actW + child.Size.X.Offset + 2
+					end
+				end
+				actW = math.min(actW, math.max(140, currentBarW - 90))
+			else
+				actW = compact and 136 or (showArrows and 254 or 210)
+			end
+			actionsBar.Size = UDim2.fromOffset(actW, h - 1)
+			actionsBar.Position = UDim2.new(1, -(actW + 2), 0, 0)
+			local actionW = touchTargets and (actW + 6) or (canPrev and 180 or 108)
+			tabsScroll.Size = UDim2.new(1, -actionW, 1, -1)
 
 			tabsScroll:ClearAllChildren()
 			P.list(tabsScroll, Enum.FillDirection.Horizontal, 1)
 
 			for idx, doc in ipairs(codeStore.tabs) do
 				local isCurrent = (doc.id == activeId)
-				local minTabW = touchTargets and 132 or 116
+				local minTabW = touchTargets and 140 or 116
 				local tabW = math.max(minTabW, math.min(216, #doc.title * 7 + (doc.pinned and 72 or 62)))
 				local tabBtn = P.button(tabsScroll, {
 					name = "Tab_" .. doc.title,
@@ -279,7 +294,8 @@ return function(env)
 					titleX = 44
 				end
 
-				local closeSize = touchTargets and 26 or 20
+				local closeSize = touchTargets and 30 or 20
+				local closeH = touchTargets and (h - 1) or closeSize
 				P.label(tabBtn, {
 					size = UDim2.new(1, -(titleX + closeSize + 8), 1, 0),
 					pos = UDim2.fromOffset(titleX, 0),
@@ -293,8 +309,8 @@ return function(env)
 				local restingGlyph = doc.dirty and "●" or (doc.pinned and "•" or "✕")
 				local closeOrDot = P.button(tabBtn, {
 					name = "CloseTabBtn",
-					size = UDim2.fromOffset(closeSize, closeSize),
-					pos = UDim2.new(1, -(closeSize + 4), 0.5, -math.floor(closeSize * 0.5)),
+					size = UDim2.fromOffset(closeSize, closeH),
+					pos = UDim2.new(1, -(closeSize + 4), 0.5, -math.floor(closeH * 0.5)),
 					text = restingGlyph,
 					textSize = doc.dirty and 12 or 11,
 					color = doc.dirty and theme.color.tabActiveText or theme.color.muted,
@@ -383,12 +399,12 @@ return function(env)
 			height = function() return h end,
 			setMobileMode = function(flag)
 				mobileMode = flag == true
-				h = mobileMode and 42 or (touchDesktopMode and 38 or theme.sizes.tabBar)
+				h = (mobileMode or touchDesktopMode) and 45 or theme.sizes.tabBar
 				rebuild()
 			end,
 			setTouchDesktopMode = function(flag)
 				touchDesktopMode = flag == true and not mobileMode
-				h = mobileMode and 42 or (touchDesktopMode and 38 or theme.sizes.tabBar)
+				h = (mobileMode or touchDesktopMode) and 45 or theme.sizes.tabBar
 				rebuild()
 			end,
 			setTransparency = function(bgTrans)
