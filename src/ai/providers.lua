@@ -8,8 +8,40 @@ return function(env)
 	local util = env.require("runtime/util")
 	local http = env.require("net/http")
 	local sse = env.require("ai/sse")
+	local clock = env.require("runtime/clock")
 
 	local M = {}
+	local rateLimits = {}
+
+	local function retryAfterSeconds(headers)
+		for key, value in pairs(type(headers) == "table" and headers or {}) do
+			if tostring(key):lower() == "retry-after" then
+				local seconds = tonumber(value)
+				if seconds then return math.max(1, math.min(300, math.floor(seconds))) end
+			end
+		end
+		return nil
+	end
+
+	function M.rateLimitStatus(providerId)
+		local id = tostring(providerId or M.activeProviderId())
+		local state = rateLimits[id]
+		if not state then return { limited = false, retryIn = 0 } end
+		local remaining = math.max(0, state.untilAt - clock.now())
+		if remaining == 0 then rateLimits[id] = nil end
+		return { limited = remaining > 0, retryIn = remaining, attempts = state.attempts or 0 }
+	end
+
+	local function observeRateLimit(providerId, response)
+		if response and tonumber(response.status) == 429 then
+			local previous = rateLimits[providerId]
+			local attempts = (previous and previous.attempts or 0) + 1
+			local delay = retryAfterSeconds(response.headers) or math.min(300, 2 ^ math.min(attempts, 8))
+			rateLimits[providerId] = { attempts = attempts, untilAt = clock.now() + delay }
+		elseif response and response.ok then
+			rateLimits[providerId] = nil
+		end
+	end
 
 	M.CATALOG = {
 		{
@@ -62,6 +94,7 @@ return function(env)
 			name = "OpenRouter",
 			wire = "openai",
 			endpoint = "https://openrouter.ai/api/v1/chat/completions",
+			modelsEndpoint = "https://openrouter.ai/api/v1/models",
 			models = { "deepseek/deepseek-chat", "anthropic/claude-3.5-sonnet", "qwen/qwen-2.5-coder-32b-instruct" },
 			requiresKey = true,
 		},
@@ -158,6 +191,26 @@ return function(env)
 		return kilo.models, #kilo.models
 	end
 
+	function M.refreshOpenRouterModels()
+		local provider = M.getProvider("openrouter")
+		local res = http.send({ url = provider.modelsEndpoint, method = "GET", headers = { Accept = "application/json" }, quiet = true })
+		local decoded = res.ok and (res.json or (type(res.body) == "string" and util.jsonDecode(res.body) or nil)) or nil
+		if type(decoded) ~= "table" or type(decoded.data) ~= "table" then return nil, "OpenRouter catalog unavailable (HTTP " .. tostring(res.status) .. ")" end
+		local models, seen = {}, {}
+		for i, item in ipairs(decoded.data) do
+			if i > 500 then break end
+			local id = type(item) == "table" and item.id or nil
+			if type(id) == "string" and #id <= 180 and id:match("^[%w%._/%-:%+]+$") and not seen[id] then
+				seen[id] = true; models[#models + 1] = id
+				if #models >= 100 then break end
+			end
+		end
+		if #models == 0 then return nil, "OpenRouter catalog contained no valid model IDs" end
+		table.sort(models)
+		provider.models = models
+		return models, #models
+	end
+
 	-- API Keys are stored inside Zero-Knowledge Master Vault (`VSRBLX/vault.enc`) when encrypted!
 	function M.getApiKey(providerId)
 		local pid = tostring(providerId or M.activeProviderId())
@@ -173,6 +226,79 @@ return function(env)
 			return map[pid]
 		end
 		return ""
+	end
+
+	local function poolStorageKey(providerId) return "ai.keypool." .. tostring(providerId) end
+
+	local function readKeyPool(providerId)
+		local key = poolStorageKey(providerId)
+		local pool
+		if cryptoVault.isEncrypted() then
+			if cryptoVault.isUnlocked() then
+				pool = cryptoVault.getSecret(key)
+				if type(pool) ~= "table" then
+					local legacy = config.get(key, nil)
+					if type(legacy) == "table" then
+						local ok = cryptoVault.setSecret(key, legacy)
+						if ok then config.set(key, nil, { immediate = true, quiet = true }); pool = legacy end
+					end
+				end
+			end
+		else
+			pool = config.get(key, nil)
+		end
+		return type(pool) == "table" and pool or {}
+	end
+
+	function M.setApiKeyPool(providerId, keys, enabled)
+		local id = tostring(providerId or M.activeProviderId())
+		if type(keys) ~= "table" or #keys < 1 or #keys > 5 then return false, "Key pool must contain 1 to 5 API keys" end
+		local clean, seen = {}, {}
+		for _, value in ipairs(keys) do
+			local key = util.trim(tostring(value or ""))
+			if key == "" or #key > 512 then return false, "Each pool key must contain 1 to 512 characters" end
+			if not seen[key] then clean[#clean + 1] = key; seen[key] = true end
+		end
+		if #clean == 0 then return false, "Key pool cannot be empty" end
+		local storageKey = poolStorageKey(id)
+		if cryptoVault.isEncrypted() then
+			if not cryptoVault.isUnlocked() then return false, "Unlock Master Vault before managing provider key pools" end
+			local ok, err = cryptoVault.setSecret(storageKey, clean)
+			if not ok then return false, err end
+			config.set(storageKey, nil, { immediate = true, quiet = true })
+		else
+			config.set(storageKey, clean, { immediate = true, quiet = true })
+		end
+		config.set("ai.keyPool.enabled", enabled == true, { immediate = true, quiet = true })
+		config.set("ai.keyPool.index." .. id, 1, { immediate = true, quiet = true })
+		return true
+	end
+
+	function M.setApiKeyPoolEnabled(enabled)
+		config.set("ai.keyPool.enabled", enabled == true, { immediate = true, quiet = true })
+		return true
+	end
+
+	function M.apiKeyPoolStatus(providerId)
+		local id = tostring(providerId or M.activeProviderId())
+		local pool = readKeyPool(id)
+		local index = math.floor(tonumber(config.get("ai.keyPool.index." .. id, 1)) or 1)
+		return { enabled = config.get("ai.keyPool.enabled", false) == true and #pool > 0, count = #pool, current = #pool > 0 and ((index - 1) % #pool + 1) or 0 }
+	end
+
+	local function requestApiKey(providerId)
+		local status = M.apiKeyPoolStatus(providerId)
+		if status.enabled then
+			local pool = readKeyPool(providerId)
+			return pool[status.current] or ""
+		end
+		return M.getApiKey(providerId)
+	end
+
+	local function rotateKeyPool(providerId)
+		local status = M.apiKeyPoolStatus(providerId)
+		if not status.enabled or status.count < 2 then return end
+		config.set("ai.keyPool.index." .. tostring(providerId), (status.current % status.count) + 1, { immediate = true, quiet = true })
 	end
 
 	function M.setApiKey(providerId, apiKey)
@@ -304,6 +430,12 @@ return function(env)
 		local p = M.getProvider(req.providerId)
 		local model = tostring(req.model or M.activeModel())
 
+		if p.wire ~= "local" then
+			local cooldown = M.rateLimitStatus(p.id)
+			if cooldown.limited then
+				return nil, string.format("%s rate-limited this client; retry in %d seconds (no automatic retry was sent)", p.name, cooldown.retryIn)
+			end
+		end
 		if p.wire == "local" then
 			return runLocalSmartAssistant(req)
 		end
@@ -312,7 +444,7 @@ return function(env)
 			and tostring(config.get("ai.customEndpoint", p.endpoint) or p.endpoint)
 			or p.endpoint
 
-		local apiKey = M.getApiKey(p.id)
+		local apiKey = requestApiKey(p.id)
 		if p.requiresKey and apiKey == "" then
 			if cryptoVault.isEncrypted() and not cryptoVault.isUnlocked() then
 				return nil, "🔒 Master Vault is locked — click 🔐 in the Topbar to unlock your encrypted AI key"
@@ -389,8 +521,11 @@ return function(env)
 				},
 				body = util.jsonEncode(payload),
 			})
+			observeRateLimit(p.id, res)
+			if tonumber(res.status) == 429 then rotateKeyPool(p.id) end
 			if not res.ok then
-				return nil, string.format("Anthropic HTTP %s: %s", tostring(res.status), tostring(res.error or res.body or "failed"))
+				local suffix = tonumber(res.status) == 429 and (" Retry after " .. tostring(M.rateLimitStatus(p.id).retryIn) .. " seconds.") or ""
+				return nil, string.format("Anthropic HTTP %s: %s%s", tostring(res.status), tostring(res.error or res.body or "failed"), suffix)
 			end
 			return sse.parseAnthropic(res.body)
 		end
@@ -473,8 +608,11 @@ return function(env)
 				quiet = true,
 			})
 		end
+		observeRateLimit(p.id, res)
+		if tonumber(res.status) == 429 then rotateKeyPool(p.id) end
 		if not res.ok then
-			return nil, string.format("%s HTTP %s: %s", p.name, tostring(res.status), tostring(res.error or res.body or "failed"))
+			local suffix = tonumber(res.status) == 429 and (" Retry after " .. tostring(M.rateLimitStatus(p.id).retryIn) .. " seconds.") or ""
+			return nil, string.format("%s HTTP %s: %s%s", p.name, tostring(res.status), tostring(res.error or res.body or "failed"), suffix)
 		end
 		return sse.parseOpenAI(res.body)
 	end

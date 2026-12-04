@@ -772,6 +772,28 @@ return function(env)
 		return M.compareSemver(candidateVer, inst.version or "0.0.0") > 0
 	end
 
+	function M.fetchIssueDetails(issueNumber)
+		local number = math.floor(tonumber(issueNumber) or 0)
+		local repo = tostring(M.hubRepo or DEFAULT_HUB_REPO)
+		if number <= 0 or not repo:match("^[%w_.%-]+/[%w_.%-]+$") then return nil, "Invalid community issue reference" end
+		local res = http.send({
+			url = string.format("https://api.github.com/repos/%s/issues/%d", repo, number),
+			method = "GET",
+			headers = headersUtil.github(github.token(), false),
+			quiet = true,
+		})
+		if not res.ok or type(res.json) ~= "table" then return nil, "Community details unavailable (HTTP " .. tostring(res.status) .. ")" end
+		local issue = res.json
+		return {
+			title = tostring(issue.title or ""),
+			body = tostring(issue.body or ""):sub(1, 16000),
+			url = tostring(issue.html_url or ""),
+			comments = math.floor(tonumber(issue.comments) or 0),
+			author = type(issue.user) == "table" and tostring(issue.user.login or "") or "",
+			number = number,
+		}
+	end
+
 	-- Resolve a parent GitHub Issue + its GitHub Sub-Issues into the highest verified clean SemVer
 	-- authored by the EXACT same GitHub account (`subAuthor == parentAuthor`)!
 	function M.resolveSubIssueFamily(parentIssue, subIssues)

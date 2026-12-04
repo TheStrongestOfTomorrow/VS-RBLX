@@ -29,6 +29,8 @@ return function(env)
 	local githubConnect = env.require("ui/panels/github_connect")
 	local vaultModal = env.require("ui/panels/vault_modal")
 	local aiChatMod = env.require("ui/panels/ai_chat")
+	local guiBuilder = env.require("ui/panels/gui_builder")
+	local taskManager = env.require("runtime/task_manager")
 
 	local util = env.require("runtime/util")
 	local dispose = env.require("runtime/dispose")
@@ -763,6 +765,31 @@ return function(env)
 			reg("window.setResizeMode", "Set Window Resize Mode Explicitly", "Window", nil, function(flag)
 				return win.setResizeMode(flag == true)
 			end)
+
+			reg("workbench.guiBuilder", "Open Constrained Roblox ScreenGui Builder...", "Tools", nil, function()
+				return guiBuilder.open()
+			end, { "gui.builder.open" })
+
+			reg("workbench.taskManager", "Inspect / Stop Named Background Tasks...", "Tools", nil, function()
+				local card = overlay.openModal("TaskManagerModal", 480, 380)
+				P.pad(card, 10, 12, 10, 12)
+				P.label(card, { size = UDim2.new(1, -100, 0, 20), text = "NAMED TASKS & OWNED RESOURCES", bold = true, textSize = 11, color = theme.color.tabActiveText, zIndex = 232 })
+				P.button(card, { size = UDim2.fromOffset(82, 24), pos = UDim2.new(1, -82, 0, 0), text = "Stop all", bg = theme.color.bad, textSize = 9, zIndex = 233, onClick = function() taskManager.stopAll(); overlay.toast("Stopped all cancellable named tasks", "info", 2) end })
+				local scroll = P.scroll(card, { name = "TaskManagerList", size = UDim2.new(1, 0, 1, -34), pos = UDim2.fromOffset(0, 30), bg = theme.color.editor, barThickness = 4, zIndex = 232 })
+				P.list(scroll, Enum.FillDirection.Vertical, 4)
+				local resources = taskManager.inspectResources(24)
+				for index, taskInfo in ipairs(taskManager.list(16)) do
+					local row = P.frame(scroll, { name = "ManagedTask_" .. tostring(index), size = UDim2.new(1, 0, 0, 38), bg = theme.color.inputBg, order = index, zIndex = 233 })
+					P.label(row, { size = UDim2.new(1, -72, 1, 0), pos = UDim2.fromOffset(5, 0), text = taskInfo.name .. " · " .. taskInfo.status .. " · " .. tostring(taskInfo.resourceCount) .. " owned resource(s)", textSize = 9, color = theme.color.sideBarText, truncate = true, zIndex = 234 })
+					if taskInfo.status == "running" or taskInfo.status == "queued" then P.button(row, { size = UDim2.fromOffset(60, 24), pos = UDim2.new(1, -64, 0.5, -12), text = "Stop", bg = theme.color.bad, textSize = 9, zIndex = 235, onClick = function() taskManager.stop(taskInfo.id); overlay.toast("Task stopped and owned cleanup callbacks run", "info", 2) end }) end
+				end
+				for index, resource in ipairs(resources) do
+					local row = P.frame(scroll, { name = "OwnedResource_" .. tostring(index), size = UDim2.new(1, 0, 0, 24), bg = theme.color.sideBar, order = 16 + index, zIndex = 233 })
+					P.label(row, { size = UDim2.new(1, -8, 1, 0), pos = UDim2.fromOffset(5, 0), text = "↳ " .. resource.taskName .. " owns " .. resource.resource, textSize = 9, color = theme.color.muted, truncate = true, zIndex = 234 })
+				end
+				P.button(card, { size = UDim2.fromOffset(56, 24), pos = UDim2.new(1, -56, 1, -24), text = "Close", textSize = 9, zIndex = 235, onClick = function() overlay.closeModal() end })
+				return true
+			end, { "tasks.manage" })
 
 			reg("vault.open", "Zero-Knowledge Master Vault: Setup / Unlock / Manage...", "Security", nil, function()
 				return vaultModal.openVaultModal()

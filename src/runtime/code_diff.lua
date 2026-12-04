@@ -204,5 +204,42 @@ return function(env)
 		return markers
 	end
 
+	function M.hunks(oldSource, newSource)
+		local rows = M.compute(oldSource, newSource).rows
+		local hunks, current = {}, nil
+		local oldCursor, newCursor = 0, 0
+		local function flush()
+			if current then hunks[#hunks + 1] = current; current = nil end
+		end
+		for _, row in ipairs(rows) do
+			if row.kind == "context" then
+				flush()
+				oldCursor = oldCursor + 1
+				newCursor = newCursor + 1
+			else
+				if not current then current = { oldStart = oldCursor, newStart = newCursor, oldLines = {}, newLines = {} } end
+				if row.kind == "remove" then current.oldLines[#current.oldLines + 1] = row.text; oldCursor = oldCursor + 1
+				else current.newLines[#current.newLines + 1] = row.text; newCursor = newCursor + 1 end
+			end
+		end
+		flush()
+		return hunks
+	end
+
+	function M.applyHunk(oldSource, hunk)
+		if type(hunk) ~= "table" or type(hunk.oldLines) ~= "table" or type(hunk.newLines) ~= "table" then return nil, "Invalid diff hunk" end
+		local lines = util.lines(tostring(oldSource or ""):gsub("\r\n", "\n"):gsub("\r", "\n"))
+		local start = math.floor(util.clamp(tonumber(hunk.oldStart) or 0, 0, #lines))
+		local count = #hunk.oldLines
+		for i = 1, count do
+			if lines[start + i] ~= hunk.oldLines[i] then return nil, "Hunk no longer matches the original lines" end
+		end
+		local out = {}
+		for i = 1, start do out[#out + 1] = lines[i] end
+		for _, line in ipairs(hunk.newLines) do out[#out + 1] = tostring(line) end
+		for i = start + count + 1, #lines do out[#out + 1] = lines[i] end
+		return table.concat(out, "\n")
+	end
+
 	return M
 end

@@ -8,6 +8,8 @@ return function(env)
 	local intellisense = env.require("runtime/intellisense")
 	local previewEngine = env.require("runtime/preview_engine")
 	local extensionHub = env.require("runtime/extension_hub")
+	local portableBundle = env.require("runtime/portable_bundle")
+	local taskManager = env.require("runtime/task_manager")
 	local cryptoVault = env.require("runtime/crypto_vault")
 	local codeStore = env.require("runtime/code_store")
 	local codeDiff = env.require("runtime/code_diff")
@@ -31,6 +33,7 @@ return function(env)
 	local aiProviders = env.require("ai/providers")
 	local aiTools = env.require("ai/tools")
 	local aiAgent = env.require("ai/agent_loop")
+	local aiRecipes = env.require("ai/recipes")
 	local aiWorkspace = env.require("runtime/ai_workspace")
 	local uaiAdapter = env.require("ai/uai_adapter")
 
@@ -53,6 +56,8 @@ return function(env)
 			intellisense = intellisense,
 			previewEngine = previewEngine,
 			extensionHub = extensionHub,
+			portableBundle = portableBundle,
+			tasks = taskManager,
 			cryptoVault = cryptoVault,
 			vault = cryptoVault,
 			responsive = responsive,
@@ -75,6 +80,7 @@ return function(env)
 			aiWorkspace = aiWorkspace,
 			uaiAdapter = uaiAdapter,
 			aiAgent = aiAgent,
+			aiRecipes = aiRecipes,
 			ai = aiAgent,
 			git = gitState,
 			github = githubSync,

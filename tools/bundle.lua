@@ -45,16 +45,23 @@ local function writeAll(path, body)
 	return true
 end
 
--- Remove indentation only while lexically in code. This keeps every physical newline
--- (and therefore manifest source line mapping) but avoids oversized executor HttpGet
--- payloads. Whitespace inside quoted strings, long strings, and long comments is exact.
-local function stripCodeIndent(source)
+-- Compact indentation, safe punctuation-adjacent whitespace, and comments lexically without
+-- changing physical newlines, preserving manifest source line mapping and quoted contents.
+local function stripCodeIndent(source, tightPunctuation)
 	local out = {}
 	local i, n = 1, #source
 	local lineStart = true
 	local state = "code"
 	local quote = nil
 	local longEq = nil
+	local tight = { [","] = true, [";"] = true, ["("] = true, [")"] = true, ["{"] = true, ["}"] = true, ["["] = true, ["]"] = true, ["="] = true, [":"] = true }
+
+	local function trimCodeLineTail()
+		while #out > 0 do
+			local last = out[#out]
+			if last == " " or last == "\t" then out[#out] = nil else break end
+		end
+	end
 
 	local function longOpen(pos)
 		if source:sub(pos, pos) ~= "[" then return nil end
@@ -79,17 +86,22 @@ local function stripCodeIndent(source)
 				i = i + 1
 				lineStart = true
 			elseif next2 == "--" then
-				out[#out + 1] = "--"
+				trimCodeLineTail()
 				i = i + 2
 				local eq, width = longOpen(i)
 				if eq ~= nil then
-					out[#out + 1] = source:sub(i, i + width - 1)
 					i = i + width
 					longEq = eq
 					state = "long_comment"
 				else
 					state = "line_comment"
 				end
+			elseif (ch == " " or ch == "\t") and tightPunctuation then
+				local j = i
+				while source:sub(j, j) == " " or source:sub(j, j) == "\t" do j = j + 1 end
+				local prev = #out > 0 and out[#out]:sub(-1) or ""
+				local nextChar = source:sub(j, j)
+				if tight[prev] or tight[nextChar] then i = j else out[#out + 1] = ch; i = i + 1 end
 			elseif ch == "'" or ch == '"' then
 				out[#out + 1] = ch
 				quote = ch
@@ -117,7 +129,6 @@ local function stripCodeIndent(source)
 				state = "code"
 				lineStart = true
 			else
-				out[#out + 1] = ch
 				i = i + 1
 			end
 		elseif state == "quoted" then
@@ -133,11 +144,11 @@ local function stripCodeIndent(source)
 		elseif state == "long_string" or state == "long_comment" then
 			local close = "]" .. longEq .. "]"
 			if source:sub(i, i + #close - 1) == close then
-				out[#out + 1] = close
+				if state == "long_string" then out[#out + 1] = close end
 				i = i + #close
 				state = "code"
 			else
-				out[#out + 1] = ch
+				if state == "long_string" or ch == "\n" then out[#out + 1] = ch end
 				i = i + 1
 				if ch == "\n" then lineStart = false end
 			end
@@ -147,8 +158,8 @@ local function stripCodeIndent(source)
 end
 
 local indentFixture = '  local quoted = "\\n\\tvalue"\n\tlocal long = [=[\n  keep this literal indent\n]=]\n\t--[=[\n  keep this comment body\n]=]\n\treturn quoted\n'
-local compactFixture = 'local quoted = "\\n\\tvalue"\nlocal long = [=[\n  keep this literal indent\n]=]\n--[=[\n  keep this comment body\n]=]\nreturn quoted\n'
-if stripCodeIndent(indentFixture) ~= compactFixture then
+local compactFixture = 'local quoted="\\n\\tvalue"\nlocal long=[=[\n  keep this literal indent\n]=]\n\n\n\nreturn quoted\n'
+if stripCodeIndent(indentFixture, true) ~= compactFixture then
 	io.stderr:write("Bundle indentation compactor changed string/comment content.\n")
 	os.exit(1)
 end
@@ -232,7 +243,7 @@ for _, mod in ipairs(modules) do
 	emit("-- " .. mod.id)
 	emit("-- " .. ("="):rep(74))
 	emit(string.format('__VSRBLX_MODULES[%q] = (function()', mod.id))
-	mod.startLine, mod.endLine = emit(stripCodeIndent(mod.source))
+	mod.startLine, mod.endLine = emit(stripCodeIndent(mod.source, true))
 	emit("end)()")
 	emit("")
 end
@@ -240,7 +251,7 @@ end
 emit("-- " .. ("="):rep(74))
 emit("-- bootstrap")
 emit("-- " .. ("="):rep(74))
-local bootStart, bootEnd = emit(stripCodeIndent(boot))
+local bootStart, bootEnd = emit(stripCodeIndent(boot, true))
 emit("")
 
 local bundleText = table.concat(lines, "\n")

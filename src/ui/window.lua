@@ -16,6 +16,7 @@ return function(env)
 	local DESKTOP_MIN_H = 240
 	local MOBILE_MIN_W = 280
 	local MOBILE_MIN_H = 200
+	local COMPACT_DOCK_MIN_W = 220
 	local SNAP_EDGE = 12
 
 	local M = {}
@@ -121,7 +122,8 @@ return function(env)
 
 		function win.effectiveMinBounds(bounds)
 			local compactTouchPlay = win.playWhileCoding and responsive.isTouchDevice() and responsive.compact
-			local minW = (win.mobileMode or compactTouchPlay) and MOBILE_MIN_W or DESKTOP_MIN_W
+			local minW = win.mobileMode and MOBILE_MIN_W
+				or (compactTouchPlay and COMPACT_DOCK_MIN_W or DESKTOP_MIN_W)
 			local minH = (win.mobileMode or compactTouchPlay) and MOBILE_MIN_H or DESKTOP_MIN_H
 			return math.min(minW, bounds.width), math.min(minH, bounds.height)
 		end

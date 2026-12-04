@@ -84,6 +84,51 @@ return function(env)
 			tabButtons[st.id] = b
 		end
 
+		local function openExtensionDetails(item, manifest, scan)
+			local extId = tostring(manifest.id or "extension")
+			local issueNumber = tonumber(item.issueNumber)
+			local issueUrl = tostring(item.htmlUrl or (issueNumber and ("https://github.com/" .. extensionHub.hubRepo .. "/issues/" .. tostring(issueNumber))) or "")
+			local card = overlay.openModal("ExtensionDetails_" .. extId, 470, 450)
+			P.pad(card, 10, 12, 10, 12)
+			P.label(card, { name = "ExtDetailsTitle", size = UDim2.new(1, -28, 0, 22), text = tostring(manifest.name or extId), bold = true, textSize = 13, color = theme.color.tabActiveText, truncate = true, zIndex = 232 })
+			P.button(card, { size = UDim2.fromOffset(24, 22), pos = UDim2.new(1, -24, 0, 0), text = "✕", radius = 4, zIndex = 232, onClick = function() overlay.closeModal() end })
+			P.label(card, { name = "ExtDetailsMeta", size = UDim2.new(1, 0, 0, 38), pos = UDim2.fromOffset(0, 24), text = string.format("%s · v%s · @%s\n%s", tostring(manifest.template or "template"), tostring(manifest.version or "0.0.0"), tostring(item.author or manifest.author or "community"), scan.ok and "Scanner: clean (declarative template)" or "Scanner: blocked"), textSize = 10, color = scan.ok and theme.color.good or theme.color.bad, wrap = true, zIndex = 232 })
+			local body = P.scroll(card, { name = "ExtDetailsBody", size = UDim2.new(1, 0, 1, -128), pos = UDim2.fromOffset(0, 66), bg = theme.color.editor, barThickness = 4, zIndex = 232 })
+			P.pad(body, 6, 6, 6, 6)
+			local detailsText = P.label(body, { name = "ExtDetailsContent", size = UDim2.new(1, -8, 0, 300), wrap = true, alignY = Enum.TextYAlignment.Top, textSize = 10, color = theme.color.sideBarText, zIndex = 233 })
+			local compat = tostring(manifest.compatibility or manifest.robloxVersion or "Not declared in this manifest")
+			local perms = tostring((extensionHub.ALLOWED_TEMPLATES[tostring(manifest.template or "")] or {}).desc or "Declarative template restrictions apply")
+			local discussion = issueUrl ~= "" and ("https://github.com/" .. extensionHub.hubRepo .. "/issues/" .. tostring(item.parentIssueNumber or item.issueNumber or "")) or "Not available in CDN metadata"
+			local function renderDetails(communityBody, communityTitle)
+				local text = table.concat({ "# " .. tostring(communityTitle or manifest.name or extId), "", tostring(manifest.summary or "No published summary."), "", "## README / Submission details", communityBody ~= "" and communityBody or "Fetching the source issue… (if unavailable, the static registry does not include a separate README).", "", "## Compatibility", compat, "", "## Permission model", perms, "Community extensions are declarative and limited to approved templates; no arbitrary code execution, network, filesystem, credential, or live-game mutation access is provided.", "", "## Version provenance", "Selected release: v" .. tostring(manifest.version or "0.0.0") .. " · issue #" .. tostring(item.issueNumber or "unknown"), "Verified version entries: " .. tostring(item.versionCount or 1) .. " · parent issue #" .. tostring(item.parentIssueNumber or item.issueNumber or "unknown"), "", "## Community discussion", discussion, "Comments reported by registry: " .. tostring(item.comments or 0) }, "\n")
+				detailsText.Text = text
+				detailsText.Size = UDim2.new(1, -8, 0, math.max(300, #text / 90 * 14))
+			end
+			renderDetails("", "README")
+			local actions = P.frame(card, { size = UDim2.new(1, 0, 0, 30), pos = UDim2.new(0, 0, 1, -30), zIndex = 234 })
+			P.button(actions, { name = "ExtDetailsTabBtn", size = UDim2.fromOffset(76, 28), text = "Open tab", bg = theme.color.sideBar, textSize = 10, radius = 3, zIndex = 235, onClick = function()
+				codeStore.openVirtualTab("extension-details-" .. extId, tostring(manifest.name or extId) .. " · Details.md", detailsText.Text, "markdown", true)
+				overlay.closeModal()
+			end })
+			P.button(actions, { name = "ExtDiscussionCopyBtn", size = UDim2.fromOffset(90, 28), pos = UDim2.fromOffset(80, 0), text = "Copy discussion", bg = theme.color.sideBar, textSize = 9, radius = 3, zIndex = 235, onClick = function()
+				if issueUrl ~= "" then clipboard.set(issueUrl); overlay.toast("Copied community issue URL", "good", 2) else overlay.toast("Discussion link unavailable", "warn", 2) end
+			end })
+			if scan.ok then
+				local installed = extensionHub.isInstalled(extId)
+				local actionText = installed and (extensionHub.hasUpdate(extId, manifest.version) and "Update" or "Uninstall") or "Install"
+				P.button(actions, { name = "ExtDetailsInstallBtn", size = UDim2.fromOffset(70, 28), pos = UDim2.new(1, -126, 0, 0), bg = theme.color.accent, text = actionText, textSize = 10, radius = 3, zIndex = 235, onClick = function()
+					local ok, err
+					if installed and actionText == "Uninstall" then ok, err = extensionHub.uninstall(extId) else ok, err = extensionHub.install(manifest) end
+					if ok then overlay.toast(actionText .. " complete: " .. tostring(manifest.name), "good", 2.5); overlay.closeModal() else overlay.toast(tostring(err), "warn", 3) end
+				end })
+			end
+			P.button(actions, { name = "ExtDetailsCloseBtn", size = UDim2.fromOffset(52, 28), pos = UDim2.new(1, -52, 0, 0), text = "Close", bg = theme.color.sideBar, textSize = 10, radius = 3, zIndex = 235, onClick = function() overlay.closeModal() end })
+			if issueNumber then task.spawn(function()
+				local result = extensionHub.fetchIssueDetails(issueNumber)
+				if result and result.body ~= "" then renderDetails(result.body, result.title) end
+			end) end
+		end
+
 		local function renderExtensionCard(ord, item)
 			local scan = item.scan or extensionHub.scanSubmission(item.manifest or {})
 			local manifest = scan.manifest or item.manifest or {}
@@ -228,15 +273,12 @@ return function(env)
 				size = UDim2.fromOffset(66, 20),
 				bg = theme.color.sideBar,
 				hoverBg = theme.color.hover,
-				text = "Inspect",
+				text = "Details",
 				textSize = 10,
 				radius = 3,
 				order = 2,
 				zIndex = 25,
-				onClick = function()
-					local body = util.jsonEncode(manifest) or "{}"
-					codeStore.openVirtualTab("ext_" .. extId, extId .. ".json", body, "json", true)
-				end,
+				onClick = function() openExtensionDetails(item, manifest, scan) end,
 			})
 			inspectBtn.BackgroundTransparency = 0
 		end

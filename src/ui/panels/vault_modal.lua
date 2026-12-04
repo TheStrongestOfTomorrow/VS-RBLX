@@ -122,6 +122,29 @@ return function(env)
 		return card
 	end
 
+	local function openVaultImport(path)
+		local mw, mh = clampedModalSize(430, 220)
+		local card = overlay.openModal("VaultImportModal", mw, mh)
+		P.pad(card, 12, 14, 12, 14)
+		P.label(card, { size = UDim2.new(1, -30, 0, 20), text = "IMPORT ENCRYPTED VAULT BACKUP", bold = true, textSize = 12, color = theme.color.tabActiveText, zIndex = 232 })
+		P.label(card, { size = UDim2.new(1, 0, 0, 34), pos = UDim2.fromOffset(0, 24), text = "The backup replaces the active encrypted vault only after its Master Key authenticates. The backup file itself stays encrypted.", wrap = true, textSize = 10, color = theme.color.muted, zIndex = 232 })
+		local _, keyBox = P.input(card, { name = "VaultImportKeyInput", size = UDim2.new(1, 0, 0, 28), pos = UDim2.fromOffset(0, 64), mono = true, placeholder = "Master Vault Key for this backup", zIndex = 232 })
+		keyBox.TextTransparency = 1
+		local mask = P.label(card, { name = "VaultImportKeyMask", size = UDim2.new(1, -20, 0, 28), pos = UDim2.fromOffset(20, 64), text = "", textSize = 11, color = theme.color.editorText, truncate = true, zIndex = 234 })
+		keyBox:GetPropertyChangedSignal("Text"):Connect(function() mask.Text = string.rep("•", math.min(#keyBox.Text, 48)) end)
+		local errorLabel = P.label(card, { name = "VaultImportError", size = UDim2.new(1, 0, 0, 18), pos = UDim2.fromOffset(0, 96), text = "", textSize = 10, color = theme.color.bad, truncate = true, zIndex = 232 })
+		P.button(card, { name = "VaultImportCancelBtn", size = UDim2.fromOffset(76, 28), pos = UDim2.new(1, -164, 1, -30), text = "Cancel", textSize = 10, radius = 3, zIndex = 233, onClick = function() overlay.closeModal() end })
+		P.button(card, { name = "VaultImportConfirmBtn", size = UDim2.fromOffset(84, 28), pos = UDim2.new(1, -84, 1, -30), bg = theme.color.accent, text = "Import…", textSize = 10, radius = 3, zIndex = 233, onClick = function()
+			overlay.confirm({ title = "Replace active Master Vault?", message = "The selected backup replaces the current encrypted vault only if its key authenticates. Keep a separate backup of the current vault first.", primaryText = "Verify & Replace", onPrimary = function()
+				local ok, result = cryptoVault.importBackup(path, keyBox.Text, true)
+				if not ok then errorLabel.Text = tostring(result); return end
+				keyBox.Text = ""
+				overlay.closeModal()
+				overlay.toast("Encrypted vault backup imported and authenticated", "good", 3)
+			end })
+		end })
+	end
+
 	function M.openVaultModal()
 		if not cryptoVault.isEncrypted() then
 			return M.openSetupModal()
@@ -300,6 +323,37 @@ return function(env)
 			end,
 		})
 		savePatBtn.BackgroundTransparency = 0
+
+		P.button(card, {
+			name = "VaultExportBackupBtn",
+			size = UDim2.fromOffset(142, 26),
+			pos = UDim2.fromOffset(0, 90),
+			bg = theme.color.inputBg,
+			text = "Export encrypted backup",
+			textSize = 10,
+			radius = 3,
+			zIndex = 233,
+			onClick = function()
+				overlay.prompt({ title = "Export Encrypted Vault Backup", default = "backups/vault-" .. tostring(os.time()) .. ".json", placeholder = "backups/name.json", onConfirm = function(path)
+					local ok, result = cryptoVault.exportBackup(path)
+					if ok then overlay.toast("Encrypted backup saved: " .. tostring(result), "good", 3)
+					else overlay.toast(tostring(result), "warn", 3) end
+				end })
+			end,
+		})
+		P.button(card, {
+			name = "VaultImportBackupBtn",
+			size = UDim2.fromOffset(142, 26),
+			pos = UDim2.fromOffset(148, 90),
+			bg = theme.color.inputBg,
+			text = "Import backup…",
+			textSize = 10,
+			radius = 3,
+			zIndex = 233,
+			onClick = function()
+				overlay.prompt({ title = "Import Encrypted Vault Backup", placeholder = "backups/name.json", onConfirm = function(path) openVaultImport(path) end })
+			end,
+		})
 
 		local btnRow = P.frame(card, {
 			size = UDim2.new(1, 0, 0, 28),

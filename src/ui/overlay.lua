@@ -46,15 +46,19 @@ return function(env)
 
 	local function clampModalDims(prefW, prefH)
 		local vp = responsive.usableRect(6)
-		local w = math.min(prefW or 480, math.max(260, vp.width - 16))
-		local h = math.min(prefH or 320, math.max(150, vp.height - 16))
+		-- Never enforce a minimum larger than the actual usable area; on short
+		-- landscape screens the keyboard can leave less than a nominal dialog size.
+		local w = math.min(prefW or 480, math.max(1, vp.width - 16))
+		local h = math.min(prefH or 320, math.max(1, vp.height - 16))
 		return w, h, vp
 	end
 
 	function M.openModal(name, width, height)
 		M.closeModal()
 		local parentTarget = M.layer
-		local clampedW, clampedH = clampModalDims(width or 480, height or 320)
+		local clampedW, clampedH, safeRect = clampModalDims(width or 480, height or 320)
+		local centerX = safeRect.x + safeRect.width * 0.5
+		local centerY = safeRect.y + safeRect.height * 0.5
 		local backdrop = P.button(parentTarget, {
 			name = "ModalBackdrop_" .. tostring(name or "Dialog"),
 			size = UDim2.fromScale(1, 1),
@@ -67,7 +71,7 @@ return function(env)
 		local card = P.frame(backdrop, {
 			name = tostring(name or "ModalCard"),
 			size = UDim2.fromOffset(clampedW, clampedH),
-			pos = UDim2.new(0.5, 0, 0.48, 0),
+			pos = UDim2.fromOffset(centerX, centerY),
 			anchor = Vector2.new(0.5, 0.5),
 			bg = theme.color.sideBar,
 			radius = 6,
@@ -184,11 +188,13 @@ return function(env)
 			onClick = function() M.closeModal() end,
 		})
 
-		local promptW, promptH = clampModalDims(spec.width or 420, spec.height or 146)
+		local promptW, promptH, safeRect = clampModalDims(spec.width or 420, spec.height or 146)
+		local centerX = safeRect.x + safeRect.width * 0.5
+		local centerY = safeRect.y + safeRect.height * 0.5
 		local boxCard = P.frame(backdrop, {
 			name = "PromptModal",
 			size = UDim2.fromOffset(promptW, promptH),
-			pos = UDim2.new(0.5, 0, 0.42, 0),
+			pos = UDim2.fromOffset(centerX, centerY),
 			anchor = Vector2.new(0.5, 0.5),
 			bg = theme.color.sideBar,
 			radius = 6,
