@@ -9,7 +9,12 @@ return function(env)
 	local M = {}
 
 	local DEFAULTS = {
+		-- `minTap` is the comfortable finger-sized target used by the mobile
+		-- layouts (44px). `minFloor` is the hard accessibility minimum
+		-- (WCAG 2.2 SC 2.5.8 "Target Size (Minimum)" asks for 24x24 CSS px).
+		-- Findings below the floor are blocking; the rest are advisory.
 		minTap = 44,
+		minFloor = 24,
 		maxNodes = 3000,
 		maxFindings = 200,
 	}
@@ -130,14 +135,18 @@ return function(env)
 	function M.audit(root, opts)
 		opts = opts or {}
 		local minTap = clampNumber(opts.minTap, DEFAULTS.minTap, 8, 256)
+		local minFloor = clampNumber(opts.minFloor, DEFAULTS.minFloor, 8, math.min(minTap, 256))
 		local maxNodes = clampNumber(opts.maxNodes, DEFAULTS.maxNodes, 32, 20000)
 		local maxFindings = clampNumber(opts.maxFindings, DEFAULTS.maxFindings, 1, 2000)
 
 		local report = {
 			root = tostring(opts.label or (root and readProp(root, "Name") or "unknown")),
 			minTap = minTap,
+			minFloor = minFloor,
 			checked = 0,
 			buttons = 0,
+			blocking = 0,
+			advisory = 0,
 			findings = {},
 			truncated = false,
 		}
@@ -166,12 +175,12 @@ return function(env)
 			end
 		end
 
-		local function addFinding(kind, path, detail)
+		local function addFinding(kind, path, detail, severity)
 			if #report.findings >= maxFindings then
 				report.truncated = true
 				return
 			end
-			report.findings[#report.findings + 1] = { kind = kind, path = path, detail = detail }
+			report.findings[#report.findings + 1] = { kind = kind, path = path, detail = detail, severity = severity }
 		end
 
 		for _, inst in ipairs(nodes) do
@@ -187,7 +196,14 @@ return function(env)
 					if visible and isClass(inst, "GuiButton") then
 						report.buttons = report.buttons + 1
 						if rect.w < minTap or rect.h < minTap then
-							addFinding("tap-target", path, string.format("control is %dx%d, below the %dpx minimum", math.floor(rect.w), math.floor(rect.h), minTap))
+							local smallest = math.min(rect.w, rect.h)
+							local severity = (smallest < minFloor) and "blocking" or "advisory"
+							if severity == "blocking" then
+								report.blocking = report.blocking + 1
+							else
+								report.advisory = report.advisory + 1
+							end
+							addFinding("tap-target", path, string.format("control is %dx%d, below the %dpx minimum (%s)", math.floor(rect.w), math.floor(rect.h), minTap, severity), severity)
 						end
 					end
 
@@ -241,6 +257,11 @@ return function(env)
 		if #parts > 0 then
 			table.sort(parts)
 			summary = summary .. " (" .. table.concat(parts, ", ") .. ")"
+		end
+		local blocking = tonumber(report.blocking) or 0
+		local advisory = tonumber(report.advisory) or 0
+		if blocking > 0 or advisory > 0 then
+			summary = summary .. string.format(" - %d blocking, %d advisory", blocking, advisory)
 		end
 		if report.truncated then summary = summary .. " - results truncated" end
 		return summary

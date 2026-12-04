@@ -15,6 +15,7 @@ return function(env)
 	local uaiAdapter = env.require("ai/uai_adapter")
 	local extensionHub = env.require("runtime/extension_hub")
 	local clientSmoke = env.require("runtime/client_smoke")
+	local responsive = env.require("ui/responsive")
 
 	local ROW_HEIGHT = 122
 	local REPORT_FILE = "validation/client_report.txt"
@@ -222,11 +223,30 @@ return function(env)
 			order = 1,
 			zIndex = 242,
 			onClick = function()
-				local report = hitAudit.audit(opts.root, { label = "VS-RBLX workbench" })
+				-- The 24px accessibility floor only applies where the workbench
+				-- runs its compact touch layout; desktop-sized layouts keep the
+				-- mouse-oriented chrome and report sub-44px targets as advisories.
+				local floor = 0
+				local okTouch, touch = pcall(function() return responsive.isTouchDevice() end)
+				if okTouch and touch == true then
+					local vp = responsive.viewport
+					if (vp.X < 860) or (vp.Y < 540) then floor = 24 end
+				end
+				local report = hitAudit.audit(opts.root, { label = "VS-RBLX workbench", minFloor = floor })
 				M.lastAudit = report
 				checklist.setAudit(report)
 				summary.Text = hitAudit.summarize(report)
-				overlay.toast(summary.Text, (report.findings and #report.findings > 0) and "warn" or "good", 5)
+				-- Blocking findings (below the accessibility floor) warn, the
+				-- remaining sub-44px advisories are informational.
+				local blocking = tonumber(report.blocking) or 0
+				local advisory = tonumber(report.advisory) or 0
+				local toastKind = "good"
+				if blocking > 0 then
+					toastKind = "warn"
+				elseif advisory > 0 then
+					toastKind = "info"
+				end
+				overlay.toast(summary.Text, toastKind, 5)
 			end,
 		})
 

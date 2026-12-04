@@ -141,11 +141,25 @@ return function(env)
 			record("uai.probe", "Project UAI state probe", true, "status " .. status)
 		end
 
-		-- 10. The runtime geometry audit measures the live workbench.
+		-- 10. The runtime geometry audit measures the live workbench. Targets
+		-- below the accessibility floor (24px) fail the check; the remaining
+		-- sub-44px advisories are reported without failing the run.
 		if ctx.hitAudit and type(ctx.hitAudit.audit) == "function" then
-			local ok, report = safeCall(ctx.hitAudit.audit, ctx.root, { label = "VS-RBLX workbench" })
+			-- The accessibility floor applies to the compact touch layout only.
+			local floor = 0
+			if ctx.responsive then
+				local okTouch, touch = pcall(function() return ctx.responsive.isTouchDevice() end)
+				if okTouch and touch == true then
+					local vp = ctx.responsive.viewport
+					if (vp.X < 860) or (vp.Y < 540) then floor = 24 end
+				end
+			end
+			local ok, report = safeCall(ctx.hitAudit.audit, ctx.root, { label = "VS-RBLX workbench", minFloor = floor })
 			local findings = ok and type(report) == "table" and #(report.findings or {}) or 0
-			record("layout.audit", "Runtime layout audit", true, string.format("%d finding(s)", findings))
+			local blocking = (ok and type(report) == "table") and (tonumber(report.blocking) or 0) or 0
+			local advisory = (ok and type(report) == "table") and (tonumber(report.advisory) or 0) or 0
+			record("layout.audit", "Runtime layout audit", blocking == 0,
+				string.format("%d finding(s), %d blocking, %d advisory", findings, blocking, advisory))
 		end
 
 		local passed = 0

@@ -23,6 +23,9 @@ return function(env)
 		local h = theme.sizes.titleBar
 		local mobileMode = false
 		local compactTouchMode = false
+		-- Compact touch bars grow taller so every control can keep a 44px
+		-- finger-sized target instead of the 32px mouse-oriented bar.
+		local TOUCH_TITLE_H = 48
 
 		local bar = P.frame(parent, {
 			name = "TitleBar",
@@ -561,6 +564,7 @@ return function(env)
 
 		registerTouchControl(aiChatBtn)
 		registerTouchControl(vaultBtn)
+		registerTouchControl(opacityBtn)
 		registerTouchControl(resizeModeBtn)
 		registerTouchControl(mobileToggleBtn)
 		registerTouchControl(compactMoreBtn)
@@ -598,7 +602,7 @@ return function(env)
 			isUltraCompact = currentBarWidth < 540
 
 			drawerBtn.Visible = mobileMode or compactTouchMode
-			drawerBtn.Size = UDim2.fromOffset(compactTouchMode and 36 or 34, h - 2)
+			drawerBtn.Size = UDim2.fromOffset(compactTouchMode and 44 or 34, h - 2)
 			logo.Visible = (not mobileMode) and (not isUltraCompact) and (not compactTouchMode)
 
 			-- Left Menu Bar vs Compact `≡ Menu`
@@ -649,9 +653,13 @@ return function(env)
 				end
 				local count = #visibleControls
 				if count > 0 then
-					local leftBudget = currentBarWidth - (isUltraCompact and 58 or 98) - 10
-					local budget = math.max(count * 26, leftBudget)
-					local target = 40
+					-- The right cluster may only use the space the left cluster
+					-- leaves behind, otherwise widened touch targets would overlap
+					-- the drawer or the compact menu button.
+					local leftReserved = drawerBtn.Position.X.Offset + drawerBtn.Size.X.Offset
+						+ 4 + compactMenuBtn.Size.X.Offset + 8
+					local budget = math.max(count * 26, currentBarWidth - leftReserved - 10)
+					local target = 44
 					local extra = budget - naturalTotal
 					if extra < count * (target - 26) then
 						target = 26 + math.floor(math.max(0, extra) / count)
@@ -659,18 +667,22 @@ return function(env)
 					target = math.max(26, math.min(44, target))
 					for _, control in ipairs(visibleControls) do
 						local width = math.max(control.natural, target)
-						local height = math.max(control.naturalHeight, 26)
+						-- Touch targets keep a 44px height so they can be hit with
+						-- a finger; the mouse-sized 22-26px bars stay untouched.
+						local height = math.min(h - 2, math.max(control.naturalHeight, 44))
 						control.btn.Size = UDim2.fromOffset(width, height)
 						if control.holder then
 							control.holder.Position = UDim2.fromOffset(math.floor((width - 16) / 2), math.floor((height - 16) / 2))
 						end
 					end
 				end
-				drawerBtn.Size = UDim2.fromOffset(40, h - 2)
-				compactMenuBtn.Size = UDim2.fromOffset(math.max(48, compactMenuBtn.Size.X.Offset), 26)
+				opacityIconSlot.Position = UDim2.fromOffset(5, math.floor((opacityBtn.Size.Y.Offset - 14) * 0.5))
+				drawerBtn.Size = UDim2.fromOffset(44, 44)
+				drawerBtn.Position = UDim2.fromOffset(4, math.floor((h - 44) * 0.5))
+				compactMenuBtn.Size = UDim2.fromOffset(math.max(48, compactMenuBtn.Size.X.Offset), 44)
 				-- Keep the compact menu clear of the widened drawer button.
 				local menuX = drawerBtn.Position.X.Offset + drawerBtn.Size.X.Offset + 4
-				compactMenuBtn.Position = UDim2.fromOffset(menuX, math.floor((h - 26) * 0.5))
+				compactMenuBtn.Position = UDim2.fromOffset(menuX, math.floor((h - 44) * 0.5))
 			else
 				for _, control in ipairs(touchControls) do
 					control.btn.Size = UDim2.fromOffset(control.natural, control.naturalHeight)
@@ -678,6 +690,7 @@ return function(env)
 						control.holder.Position = UDim2.fromOffset(math.floor((control.natural - 16) / 2), math.floor((control.naturalHeight - 16) / 2))
 					end
 				end
+				opacityIconSlot.Position = UDim2.fromOffset(5, 4)
 				drawerBtn.Size = UDim2.fromOffset(34, h - 2)
 			end
 
@@ -714,7 +727,8 @@ return function(env)
 				centerPill.Visible = true
 				local pillW = isUltraCompact and math.min(44, availCenter) or math.min(236, availCenter)
 				local centerX = leftOccupied + math.floor((availCenter + 12) * 0.5)
-				centerPill.Size = UDim2.fromOffset(pillW, 22)
+				local pillH = compactTouchMode and math.min(44, h - 4) or 22
+				centerPill.Size = UDim2.fromOffset(pillW, pillH)
 				centerPill.Position = UDim2.new(0, centerX, 0.5, 0)
 			end
 			refreshTitle()
@@ -776,7 +790,7 @@ return function(env)
 			reflow = reflowForWidth,
 			setMobileMode = function(flag)
 				mobileMode = flag == true
-				h = mobileMode and 38 or theme.sizes.titleBar
+				h = mobileMode and 38 or (compactTouchMode and TOUCH_TITLE_H or theme.sizes.titleBar)
 				bar.Size = UDim2.new(1, 0, 0, h)
 				mobileToggleBtn.BackgroundColor3 = mobileMode and theme.color.accent or theme.color.titleBar
 				mobileToggleBtn.BackgroundTransparency = mobileMode and 0 or 1
@@ -784,8 +798,11 @@ return function(env)
 			end,
 			setCompactTouchMode = function(flag)
 				compactTouchMode = flag == true and not mobileMode
+				h = mobileMode and 38 or (compactTouchMode and TOUCH_TITLE_H or theme.sizes.titleBar)
+				bar.Size = UDim2.new(1, 0, 0, h)
 				reflowForWidth(currentBarWidth)
 			end,
+			height = function() return h end,
 		}
 	end
 

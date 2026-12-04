@@ -78,7 +78,7 @@ return function(env)
 		local touch = false
 		local ok, result = pcall(function() return responsive.isTouchDevice() end)
 		if ok then touch = result == true end
-		return touch and math.max(defaultHeight or 26, 40) or (defaultHeight or 26)
+		return touch and math.max(defaultHeight or 26, 44) or (defaultHeight or 26)
 	end
 
 	local function clampModalDims(prefW, prefH)

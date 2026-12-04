@@ -71,7 +71,7 @@ return function(env)
 			id = "ui.hit-targets",
 			area = "ui",
 			title = "Tap-target sizes",
-			steps = "Run the tap-target audit and confirm every reported control is reachable with a finger.",
+			steps = "Run the tap-target audit and confirm it reports no blocking (sub-24px) targets, then confirm every remaining advisory control is reachable with a finger.",
 		},
 		{
 			id = "ui.play-dock",

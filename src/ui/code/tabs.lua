@@ -210,7 +210,7 @@ return function(env)
 			scrollRightBtn.Visible = showArrows
 			saveBtn.Visible = not compact
 			splitBtn.Visible = not compact
-			previewBtn.Size = UDim2.fromOffset(compact and 30 or 64, 26)
+			previewBtn.Size = UDim2.fromOffset(compact and 44 or 64, touchTargets and 44 or 26)
 			previewBtn.Text = compact and "◫" or "◫ Preview"
 
 			local activeDoc = codeStore.active(pane)
@@ -219,15 +219,15 @@ return function(env)
 			previewBtn.Visible = canPrev
 
 			-- Touch layouts enlarge every editor action so the bar stays tappable.
-			local btnH = touchTargets and 36 or 26
-			newTabBtn.Size = UDim2.fromOffset(touchTargets and 40 or 22, btnH)
+			local btnH = touchTargets and 44 or 26
+			newTabBtn.Size = UDim2.fromOffset(touchTargets and 44 or 22, btnH)
 			allTabsBtn.Size = UDim2.fromOffset(touchTargets and 44 or 36, btnH)
-			scrollLeftBtn.Size = UDim2.fromOffset(touchTargets and 32 or 20, btnH)
-			scrollRightBtn.Size = UDim2.fromOffset(touchTargets and 32 or 20, btnH)
+			scrollLeftBtn.Size = UDim2.fromOffset(touchTargets and 44 or 20, btnH)
+			scrollRightBtn.Size = UDim2.fromOffset(touchTargets and 44 or 20, btnH)
 			previewBtn.Size = UDim2.fromOffset(touchTargets and 72 or 68, btnH)
-			runBtn.Size = UDim2.fromOffset(touchTargets and 40 or 30, btnH)
+			runBtn.Size = UDim2.fromOffset(touchTargets and 44 or 30, btnH)
 			saveBtn.Size = UDim2.fromOffset(touchTargets and 46 or 36, btnH)
-			splitBtn.Size = UDim2.fromOffset(touchTargets and 38 or 28, btnH)
+			splitBtn.Size = UDim2.fromOffset(touchTargets and 44 or 28, btnH)
 
 			local actW
 			if touchTargets then
@@ -251,7 +251,7 @@ return function(env)
 
 			for idx, doc in ipairs(codeStore.tabs) do
 				local isCurrent = (doc.id == activeId)
-				local minTabW = touchTargets and 132 or 116
+				local minTabW = touchTargets and 140 or 116
 				local tabW = math.max(minTabW, math.min(216, #doc.title * 7 + (doc.pinned and 72 or 62)))
 				local tabBtn = P.button(tabsScroll, {
 					name = "Tab_" .. doc.title,
@@ -295,6 +295,7 @@ return function(env)
 				end
 
 				local closeSize = touchTargets and 30 or 20
+				local closeH = touchTargets and (h - 1) or closeSize
 				P.label(tabBtn, {
 					size = UDim2.new(1, -(titleX + closeSize + 8), 1, 0),
 					pos = UDim2.fromOffset(titleX, 0),
@@ -308,8 +309,8 @@ return function(env)
 				local restingGlyph = doc.dirty and "●" or (doc.pinned and "•" or "✕")
 				local closeOrDot = P.button(tabBtn, {
 					name = "CloseTabBtn",
-					size = UDim2.fromOffset(closeSize, closeSize),
-					pos = UDim2.new(1, -(closeSize + 4), 0.5, -math.floor(closeSize * 0.5)),
+					size = UDim2.fromOffset(closeSize, closeH),
+					pos = UDim2.new(1, -(closeSize + 4), 0.5, -math.floor(closeH * 0.5)),
 					text = restingGlyph,
 					textSize = doc.dirty and 12 or 11,
 					color = doc.dirty and theme.color.tabActiveText or theme.color.muted,
@@ -398,12 +399,12 @@ return function(env)
 			height = function() return h end,
 			setMobileMode = function(flag)
 				mobileMode = flag == true
-				h = (mobileMode or touchDesktopMode) and 42 or theme.sizes.tabBar
+				h = (mobileMode or touchDesktopMode) and 45 or theme.sizes.tabBar
 				rebuild()
 			end,
 			setTouchDesktopMode = function(flag)
 				touchDesktopMode = flag == true and not mobileMode
-				h = (mobileMode or touchDesktopMode) and 42 or theme.sizes.tabBar
+				h = (mobileMode or touchDesktopMode) and 45 or theme.sizes.tabBar
 				rebuild()
 			end,
 			setTransparency = function(bgTrans)

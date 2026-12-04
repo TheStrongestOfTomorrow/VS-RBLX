@@ -402,8 +402,9 @@ return function(env)
 			if secondaryTabs.setTouchDesktopMode then secondaryTabs.setTouchDesktopMode(compactTouch) end
 			local bgTrans = 1.0 - win.opacity
 			sideBarFrame.BackgroundTransparency = drawerLayout and math.min(0.15, bgTrans) or bgTrans
-			local effTitleH = mobileMode and 38 or TITLE_H
-			local effTabH = (mobileMode or compactTouch) and 42 or TAB_H
+			local effTitleH = mobileMode and 38 or (compactTouch and 48 or TITLE_H)
+			local effTabH = (mobileMode or compactTouch) and 45 or TAB_H
+			local effCrumbH = compactTouch and 30 or CRUMB_H
 			local showStatus = (not zenMode) and (not mobileMode) and (not compactTouch)
 			local effStatusH = showStatus and STATUS_H or 0
 			local bodyAvailH = math.max(0, winH - effTitleH - effStatusH)
@@ -414,11 +415,13 @@ return function(env)
 			workbenchBody.Size = UDim2.new(1, 0, 0, bodyAvailH)
 
 			primaryBreadcrumbs.root.Position = UDim2.fromOffset(0, effTabH)
-			primaryBody.Position = UDim2.fromOffset(0, effTabH + CRUMB_H)
-			primaryBody.Size = UDim2.new(1, 0, 1, -(effTabH + CRUMB_H))
+			primaryBody.Position = UDim2.fromOffset(0, effTabH + effCrumbH)
+			primaryBody.Size = UDim2.new(1, 0, 1, -(effTabH + effCrumbH))
 			secondaryBreadcrumbs.root.Position = UDim2.fromOffset(0, effTabH)
-			secondaryBody.Position = UDim2.fromOffset(0, effTabH + CRUMB_H)
-			secondaryBody.Size = UDim2.new(1, 0, 1, -(effTabH + CRUMB_H))
+			secondaryBody.Position = UDim2.fromOffset(0, effTabH + effCrumbH)
+			secondaryBody.Size = UDim2.new(1, 0, 1, -(effTabH + effCrumbH))
+			if primaryBreadcrumbs.setHeight then primaryBreadcrumbs.setHeight(effCrumbH) end
+			if secondaryBreadcrumbs.setHeight then secondaryBreadcrumbs.setHeight(effCrumbH) end
 
 			local showAct = (not zenMode) and (not drawerLayout)
 			if actBar then

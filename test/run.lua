@@ -708,12 +708,12 @@ check("9. Combined Sprint 4 + Sprint 5: Multi-Language Live Split Preview Engine
 	assertEq(H.byName("OpenPreviewBtn_primary").Visible, false, "Preview button hidden when switching back to Luau")
 	assertEq(H.byName("LivePreviewPane").Visible, false, "LivePreviewPane hidden when active tab is Luau")
 
-	-- (D) Mobile "Acode" Mode: Manual Toggle, 42px Touch Tabs, `☰` Slide-Over Drawer, Quick-Keys & Play-While-Coding
+	-- (D) Mobile "Acode" Mode: Manual Toggle, 45px Touch Tabs, `☰` Slide-Over Drawer, Quick-Keys & Play-While-Coding
 	assertEq(api.isMobileMode(), false, "Starts in Desktop mode on desktop viewport")
 	api.setMobileMode(true)
 	assertTrue(api.isMobileMode() == true, "Switched to Acode Mobile Mode manually")
 	assertEq(H.byName("MobileDrawerBtn").Visible, true, "`☰` MobileDrawerBtn visible in TitleBar")
-	assertEq(H.byName("TabBar_primary").Size.Y.Offset, 42, "Touch-friendly 42px TabBar active in Mobile Mode")
+	assertEq(H.byName("TabBar_primary").Size.Y.Offset, 45, "Touch-friendly 45px TabBar active in Mobile Mode")
 	assertEq(H.byName("MobileQuickKeysBar").Visible, true, "Acode Quick-Keys symbol bar visible")
 	assertEq(H.byName("ActivityBar").Visible, false, "Desktop ActivityBar collapsed into slide-over drawer")
 
@@ -766,7 +766,7 @@ check("9. Combined Sprint 4 + Sprint 5: Multi-Language Live Split Preview Engine
 	HMobile.setViewport(390, 844)
 	assertEq(HMobile.byName("MobileQuickKeysBar").Visible, false, "Desktop Mode does not inherit Acode Quick-Keys")
 	assertEq(HMobile.byName("MobileDrawerBtn").Visible, true, "Compact touch Desktop retains a reachable workspace drawer button")
-	assertEq(HMobile.byName("TabBar_primary").Size.Y.Offset, 42, "Compact touch Desktop uses finger-sized tabs without switching to Acode styling")
+	assertEq(HMobile.byName("TabBar_primary").Size.Y.Offset, 45, "Compact touch Desktop uses finger-sized tabs without switching to Acode styling")
 	assertEq(HMobile.byName("ActivityBar").Visible, false, "Compact touch Desktop hides the width-consuming activity rail")
 	assertEq(HMobile.byName("PrimarySideBar").Visible, false, "Compact touch Desktop keeps the workspace drawer closed by default")
 	assertEq(HMobile.byName("MainEditorAndPanelStack").Size.X.Scale, 1, "Compact touch Desktop gives the editor the full available width")
@@ -2152,7 +2152,7 @@ check("14. Touch Desktop Responsive Matrix: orientations, keyboard, drawer, AI o
 		if compact then
 			assertEq(HM.byName("ActivityBar").Visible, false, label .. " collapses the width-consuming Activity Bar")
 			assertEq(HM.byName("MobileDrawerBtn").Visible, true, label .. " exposes workspace navigation")
-			assertEq(HM.byName("TabBar_primary").Size.Y.Offset, 42, label .. " keeps finger-sized Desktop tabs")
+			assertEq(HM.byName("TabBar_primary").Size.Y.Offset, 45, label .. " keeps finger-sized Desktop tabs")
 			HM.click(HM.byName("MobileDrawerBtn"))
 			assertEq(HM.byName("PrimarySideBar").Visible, true, label .. " opens the overlay drawer")
 			HM.click(HM.byName("MobileDrawerBackdrop"))
@@ -2298,6 +2298,18 @@ check("15. Client Validation Kit: checklist model, persistence, tap-target audit
 		byKind[finding.kind] = (byKind[finding.kind] or 0) + 1
 	end
 	assertTrue((byKind["tap-target"] or 0) >= 1, "Audit flags undersized tap targets")
+	-- Findings below the 24px accessibility floor are blocking; the remaining
+	-- sub-44px targets are advisory so the report stays actionable.
+	assertTrue((probeReport.blocking or 0) >= 1, "Audit separates blocking tap-target findings")
+	assertTrue((probeReport.advisory or 0) >= 0, "Audit reports advisory tap-target findings separately")
+	local severities = {}
+	for _, finding in ipairs(probeReport.findings) do
+		if finding.kind == "tap-target" then
+			severities[finding.severity] = (severities[finding.severity] or 0) + 1
+		end
+	end
+	assertTrue((severities.blocking or 0) >= 1, "Undersized controls carry a blocking severity")
+	assertTrue(hitAudit.summarize(probeReport):find("blocking", 1, true) ~= nil, "Audit summary reports the blocking count")
 	assertTrue((byKind["clipped"] or 0) >= 1, "Audit flags controls overflowing a clipping parent")
 	assertTrue((byKind["offscreen"] or 0) >= 1, "Audit flags controls outside the screen root")
 	assertTrue((byKind["text-clipped"] or 0) >= 1, "Audit flags text that overflows its box")
@@ -2370,7 +2382,25 @@ check("16. Compact Touch Layout Audit: title-bar targets, toast placement and ru
 		local button = HT.byName(name)
 		assertTrue(button ~= nil and button.Visible, name .. " stays reachable on a compact touch bar")
 		assertTrue(button.Size.X.Offset >= 36, name .. " widens to a finger-friendly target on touch")
+		assertTrue(button.Size.Y.Offset >= 44, name .. " keeps a finger-sized height on touch")
 	end
+	local drawerButton = HT.byName("MobileDrawerBtn")
+	assertTrue(drawerButton ~= nil and drawerButton.Size.X.Offset >= 44 and drawerButton.Size.Y.Offset >= 44,
+		"Drawer toggle reaches a 44x44 target on a compact touch bar")
+	local menuButton = HT.byName("CompactMenuBtn")
+	assertTrue(menuButton ~= nil and menuButton.Size.Y.Offset >= 44, "Compact menu button is finger-sized on touch")
+	local titleBar = HT.byName("TitleBar")
+	assertTrue(titleBar ~= nil and titleBar.Size.Y.Offset >= 44, "Compact touch title bar grows for finger-sized controls")
+
+	-- Editor tabs, panel tabs and panel actions keep finger-sized targets.
+	local tab = HT.byName("Tab_README.md")
+	assertTrue(tab ~= nil and tab.Size.Y.Offset >= 44, "Editor tabs are at least 44px tall on touch")
+	local newTabButton = HT.byName("NewTabBtn")
+	assertTrue(newTabButton ~= nil and newTabButton.Size.Y.Offset >= 44, "Editor actions are at least 44px tall on touch")
+	local panelTab = HT.byName("PanelTab_terminal")
+	assertTrue(panelTab ~= nil and panelTab.Size.Y.Offset >= 44, "Bottom panel tabs are at least 44px tall on touch")
+	local hidePanelButton = HT.byName("HidePanelBtn")
+	assertTrue(hidePanelButton ~= nil and hidePanelButton.Size.Y.Offset >= 44, "Panel actions are at least 44px tall on touch")
 	local aiButton = HT.byName("AiChatBtn")
 	assertTrue(aiButton ~= nil, "AI toggle exists on the title bar")
 	if not aiButton.Visible then
@@ -2404,6 +2434,22 @@ check("16. Compact Touch Layout Audit: title-bar targets, toast placement and ru
 		assertTrue(finding.kind ~= "offscreen", "No control sits outside the screen: " .. tostring(finding.path))
 		assertTrue(finding.kind ~= "clipped", "No control overflows a clipping parent: " .. tostring(finding.path))
 	end
+
+	-- With the accessibility floor applied, a compact touch layout must not
+	-- report a single blocking target.
+	local strict = touchApi.hitAudit.audit(HT.screen(), { label = "workbench", minTap = 44, minFloor = 24 })
+	assertTrue((strict.blocking or 0) == 0, "Compact touch layout has no blocking tap targets")
+	assertTrue((strict.advisory or 0) >= 0, "Compact touch layout reports advisory targets separately")
+
+	-- The workspace drawer is the phone's main navigation surface, so its rows
+	-- must stay tappable while it is open.
+	HT.click(HT.byName("MobileDrawerBtn"))
+	local treeRow = HT.byName("Tree_README.md")
+	assertTrue(treeRow ~= nil and treeRow.Size.Y.Offset >= 24, "Explorer rows stay tappable inside the touch drawer")
+	local explorerTool = HT.byName("NewFileBtn")
+	assertTrue(explorerTool ~= nil and explorerTool.Size.Y.Offset >= 24, "Explorer toolbar buttons stay tappable on touch")
+	local drawerStrict = touchApi.hitAudit.audit(HT.screen(), { label = "drawer", minTap = 44, minFloor = 24 })
+	assertTrue((drawerStrict.blocking or 0) == 0, "Open touch drawer has no blocking tap targets")
 
 	touchApi.destroy()
 end)

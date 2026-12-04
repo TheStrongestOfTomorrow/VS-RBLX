@@ -3,6 +3,7 @@
 -- Explorer (3D/GUI Eyedropper Picker, Copy Luau Path, Property Inspector & Script Decompiler).
 return function(env)
 	local P = env.require("ui/primitives")
+	local responsive = env.require("ui/responsive")
 	local theme = env.require("ui/theme")
 	local icons = env.require("ui/icons")
 	local explorerTreeMod = env.require("ui/code/explorer")
@@ -24,8 +25,17 @@ return function(env)
 			zIndex = 21,
 		})
 
+		-- Touch devices get taller rows and toolbar buttons so the workspace
+		-- drawer stays usable with a finger.
+		local touchTargets = false
+		pcall(function() touchTargets = responsive.isTouchDevice() == true end)
+		local ROW_H = touchTargets and 34 or 22
+		local TITLE_H = touchTargets and 40 or 30
+		local TOOL_H = touchTargets and 34 or 22
+		local TOOL_W = touchTargets and 32 or 24
+
 		local titleRow = P.frame(root, {
-			size = UDim2.new(1, 0, 0, 30),
+			size = UDim2.new(1, 0, 0, TITLE_H),
 			zIndex = 22,
 		})
 		P.label(titleRow, {
@@ -39,8 +49,8 @@ return function(env)
 		})
 
 		local toolRow = P.frame(titleRow, {
-			size = UDim2.fromOffset(128, 26),
-			pos = UDim2.new(1, -132, 0, 2),
+			size = UDim2.fromOffset(touchTargets and 172 or 128, TOOL_H),
+			pos = UDim2.new(1, touchTargets and -176 or -132, 0, touchTargets and 3 or 2),
 			zIndex = 23,
 		})
 		P.list(toolRow, Enum.FillDirection.Horizontal, 2, Enum.HorizontalAlignment.Right, Enum.VerticalAlignment.Center)
@@ -51,7 +61,7 @@ return function(env)
 		local function makeToolBtn(name, iconName, order, onClick)
 			local btn = P.button(toolRow, {
 				name = name,
-				size = UDim2.fromOffset(24, 22),
+				size = UDim2.fromOffset(TOOL_W, TOOL_H),
 				text = "",
 				radius = 3,
 				order = order,
@@ -67,7 +77,7 @@ return function(env)
 				spec.btn:ClearAllChildren()
 				P.corner(spec.btn, 3)
 				local ic = icons.codicon(spec.btn, spec.icon, 15, theme.color.sideBarText, 25)
-				ic.Position = UDim2.fromOffset(4, 3)
+				ic.Position = UDim2.fromOffset(touchTargets and 8 or 4, touchTargets and 9 or 3)
 			end
 		end
 
@@ -87,7 +97,7 @@ return function(env)
 		end)
 		P.button(toolRow, {
 			name = "BundleProjectBtn",
-			size = UDim2.fromOffset(24, 22),
+			size = UDim2.fromOffset(TOOL_W, TOOL_H),
 			text = "📦",
 			textSize = 12,
 			radius = 3,
@@ -101,8 +111,8 @@ return function(env)
 
 		local scroll = P.scroll(root, {
 			name = "ExplorerScroll",
-			size = UDim2.new(1, 0, 1, -30),
-			pos = UDim2.fromOffset(0, 30),
+			size = UDim2.new(1, 0, 1, -TITLE_H),
+			pos = UDim2.fromOffset(0, TITLE_H),
 			zIndex = 22,
 		})
 		P.list(scroll, Enum.FillDirection.Vertical, 2)
@@ -111,7 +121,7 @@ return function(env)
 		local openExpanded = true
 		local openHeader = P.button(scroll, {
 			name = "OpenEditorsHeader",
-			size = UDim2.new(1, 0, 0, 22),
+			size = UDim2.new(1, 0, 0, ROW_H),
 			bg = theme.color.sideBarHeader,
 			hoverBg = theme.color.hover,
 			text = "",
@@ -139,7 +149,7 @@ return function(env)
 
 		-- Section 2: Local Disk Folder
 		local wsHeader = P.frame(scroll, {
-			size = UDim2.new(1, 0, 0, 22),
+			size = UDim2.new(1, 0, 0, ROW_H),
 			bg = theme.color.sideBarHeader,
 			order = 3,
 			zIndex = 23,
@@ -166,7 +176,7 @@ return function(env)
 		-- Section 3: Roblox Game DataModel Explorer + Eyedropper
 		local gameExpanded = false
 		local gameHeader = P.frame(scroll, {
-			size = UDim2.new(1, 0, 0, 22),
+			size = UDim2.new(1, 0, 0, ROW_H),
 			bg = theme.color.sideBarHeader,
 			order = 5,
 			zIndex = 23,
@@ -184,8 +194,8 @@ return function(env)
 		})
 		P.button(gameHeader, {
 			name = "DataModelEyedropperBtn",
-			size = UDim2.fromOffset(52, 18),
-			pos = UDim2.new(1, -56, 0, 2),
+			size = UDim2.fromOffset(touchTargets and 58 or 52, touchTargets and 30 or 18),
+			pos = UDim2.new(1, touchTargets and -62 or -56, 0, touchTargets and 2 or 2),
 			bg = theme.color.accent,
 			hoverBg = theme.color.accentHover,
 			color = Color3.fromRGB(255, 255, 255),
@@ -392,7 +402,7 @@ return function(env)
 				for _, ch in ipairs(robloxExplorer.childrenOf(inst, 40)) do
 					ord = ord + 1
 					local row = P.frame(gameContainer, {
-						size = UDim2.new(1, 0, 0, 21),
+						size = UDim2.new(1, 0, 0, ROW_H),
 						order = ord,
 						zIndex = 24,
 					})
@@ -421,8 +431,8 @@ return function(env)
 					-- Copy Luau Path (`📋`)
 					P.button(row, {
 						name = "CopyPath_" .. ch.name,
-						size = UDim2.fromOffset(18, 18),
-						pos = UDim2.new(1, -40, 0, 1),
+						size = UDim2.fromOffset(touchTargets and 24 or 18, touchTargets and 24 or 18),
+						pos = UDim2.new(1, touchTargets and -46 or -40, 0, touchTargets and 5 or 1),
 						text = "📋",
 						textSize = 10,
 						radius = 2,
@@ -437,8 +447,8 @@ return function(env)
 					-- Inspect Properties (`ℹ`)
 					P.button(row, {
 						name = "InspectInst_" .. ch.name,
-						size = UDim2.fromOffset(18, 18),
-						pos = UDim2.new(1, -20, 0, 1),
+						size = UDim2.fromOffset(touchTargets and 24 or 18, touchTargets and 24 or 18),
+						pos = UDim2.new(1, touchTargets and -26 or -20, 0, touchTargets and 5 or 1),
 						text = "ℹ",
 						textSize = 10,
 						color = theme.color.accent,
@@ -459,7 +469,7 @@ return function(env)
 				ord = ord + 1
 				local svcInst = rootSvc.instance
 				P.button(gameContainer, {
-					size = UDim2.new(1, 0, 0, 22),
+					size = UDim2.new(1, 0, 0, ROW_H),
 					hoverBg = theme.color.hover,
 					alignX = Enum.TextXAlignment.Left,
 					bold = true,
@@ -499,7 +509,7 @@ return function(env)
 				local isCur = activeDoc and activeDoc.id == tab.id
 				local row = P.button(openList, {
 					name = "OpenEditor_" .. tab.title,
-					size = UDim2.new(1, 0, 0, 21),
+					size = UDim2.new(1, 0, 0, ROW_H),
 					bg = isCur and theme.color.listActive or nil,
 					hoverBg = theme.color.hover,
 					text = "",
@@ -510,8 +520,8 @@ return function(env)
 				})
 				P.button(row, {
 					name = "CloseOpenEditorBtn",
-					size = UDim2.fromOffset(16, 16),
-					pos = UDim2.fromOffset(6, 2),
+					size = UDim2.fromOffset(touchTargets and 24 or 16, touchTargets and 24 or 16),
+					pos = UDim2.fromOffset(6, touchTargets and 5 or 2),
 					text = tab.dirty and "●" or "✕",
 					textSize = tab.dirty and 10 or 9,
 					color = tab.dirty and theme.color.tabActiveText or theme.color.muted,
@@ -520,7 +530,7 @@ return function(env)
 					onClick = function() codeStore.requestClose(tab.id) end,
 				})
 				local badge = icons.fileBadge(row, tab.path ~= "" and tab.path or tab.langId, false, 25)
-				badge.Position = UDim2.fromOffset(24, 3)
+				badge.Position = UDim2.fromOffset(24, touchTargets and 9 or 3)
 				P.label(row, {
 					size = UDim2.new(1, -50, 1, 0),
 					pos = UDim2.fromOffset(46, 0),
