@@ -1302,14 +1302,20 @@ check("12. Combined Sprint v2B — VS Code Integrated AI Editor, Static CDN 10/P
 		uaiLoaderFetches = uaiLoaderFetches + 1
 		return "official loader placeholder"
 	end
+	local nestedUaiOpen, nestedUaiReason
 	api._env.caps.fn.loadstring = function()
-		return function() return nil end
+		return function()
+			nestedUaiOpen, nestedUaiReason = api.uaiAdapter.open()
+			return nil
+		end
 	end
 	local pendingUaiOpen, pendingUaiReason, pendingUaiState = api.uaiAdapter.open()
 	assertTrue(not pendingUaiOpen and pendingUaiState.status == "pending" and
 		tostring(pendingUaiReason):find("storage/unlock prompt", 1, true) ~= nil,
 		"UAI loader nil result is surfaced as pending setup instead of incompatible SDK")
 	assertEq(uaiLoaderFetches, 1, "Pending UAI path performs only the approved explicit loader fetch")
+	assertTrue(not nestedUaiOpen and tostring(nestedUaiReason):find("already starting", 1, true) ~= nil,
+		"Concurrent UAI open attempts are refused while the first loader is pending")
 	api._env.caps.fn.httpGet = savedUaiHttpGet
 	api._env.caps.fn.loadstring = savedUaiLoadstring
 	genv.UAI = vaultLockedUai
