@@ -143,6 +143,7 @@ return function(env)
 						{ label = "✦ Inline AI Code Edit...", shortcut = "Ctrl+I", onClick = function() commands.run("ai.inlineEdit") end },
 						{ label = "⤢ Toggle Resize Mode (ON/OFF)", onClick = function() commands.run("window.toggleResizeMode") end },
 						{ label = "Toggle Minimap", onClick = function() commands.run("view.toggleMinimap") end },
+						{ label = "🧪 Roblox Client Validation & Tap Audit...", onClick = function() commands.run("workbench.clientValidation") end },
 						{ label = "Capture Toggle Hotkey...", onClick = function() commands.run("workbench.changeToggleKey") end },
 						{ label = "Reset Auto Window Size", onClick = function() commands.run("window.resetSize") end },
 					}

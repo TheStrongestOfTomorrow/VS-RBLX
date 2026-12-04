@@ -36,6 +36,8 @@ return function(env)
 	local aiRecipes = env.require("ai/recipes")
 	local aiWorkspace = env.require("runtime/ai_workspace")
 	local uaiAdapter = env.require("ai/uai_adapter")
+	local clientValidation = env.require("runtime/client_validation")
+	local hitAudit = env.require("runtime/hit_audit")
 
 	local M = {}
 
@@ -79,6 +81,8 @@ return function(env)
 			aiTools = aiTools,
 			aiWorkspace = aiWorkspace,
 			uaiAdapter = uaiAdapter,
+			clientValidation = clientValidation,
+			hitAudit = hitAudit,
 			aiAgent = aiAgent,
 			aiRecipes = aiRecipes,
 			ai = aiAgent,

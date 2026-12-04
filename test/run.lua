@@ -62,7 +62,14 @@ check("1. Boot dist/vsrblx.lua via loadstring(game:HttpGet(...))() with zero loa
 
 	assertEq(api.version, "1.0.0", "SDK version")
 	assertTrue(api.buildId:find("^1%.0%.0%-") ~= nil, "Deterministic FNV-1a build ID bound from __VSRBLX_BUILD")
-	assertTrue(api._env.moduleTotal == 97, "All 97 __VSRBLX_MODULES registered in lexical table")
+	local manifestFh = assert(io.open("dist/vsrblx.manifest.json", "rb"), "dist/vsrblx.manifest.json missing")
+	local manifestJson = manifestFh:read("*a")
+	manifestFh:close()
+	local manifest = json.decode(manifestJson)
+	local expectedModules = manifest and manifest.modules and #manifest.modules or 0
+	assertTrue(expectedModules > 0, "Bundle manifest lists the packaged modules")
+	assertTrue(api._env.moduleTotal == expectedModules,
+		string.format("All %d __VSRBLX_MODULES registered in lexical table", expectedModules))
 	assertTrue(H.sandbox.getgenv().VSRBLX == api, "Registered on getgenv().VSRBLX")
 
 	-- First-boot Master Vault onboarding modal surfaces automatically and allows opting out ("Leave Unencrypted")
@@ -2184,6 +2191,143 @@ check("14. Touch Desktop Responsive Matrix: orientations, keyboard, drawer, AI o
 		matrixApi.app.window.setPlayWhileCoding(false)
 	end
 	matrixApi.destroy()
+end)
+
+check("15. Client Validation Kit: checklist model, persistence, tap-target audit and report export", function()
+	local HV = mockEnv.new({
+		width = 1280,
+		height = 800,
+		touch = true,
+		context = { skipFirstBootPrompts = true },
+	})
+	local validationApi, validationBootErr = HV.boot("dist/vsrblx.lua")
+	assertTrue(validationApi ~= nil, "Booted client-validation fixture: " .. tostring(validationBootErr))
+
+	local checklist = validationApi.clientValidation
+	local hitAudit = validationApi.hitAudit
+	assertTrue(type(checklist) == "table" and type(hitAudit) == "table", "SDK exposes the validation checklist and tap audit")
+
+	local areas = checklist.areas()
+	assertEq(#areas, 3, "Checklist groups the outstanding v3 gates")
+	assertEq(areas[1].id, "ui", "First checklist area covers the workbench UI")
+
+	local items = checklist.items()
+	assertTrue(#items >= 12, "Checklist lists the outstanding client checks")
+	assertEq(checklist.progress().pending, #items, "Every checklist item starts pending")
+
+	-- Only explicit, valid transitions are accepted.
+	assertTrue(checklist.setStatus("ui.phone-portrait", "pass"), "Accepts an explicit pass")
+	assertEq(checklist.status("ui.phone-portrait"), "pass", "Stores the recorded pass")
+	assertTrue(not checklist.setStatus("ui.phone-portrait", "maybe"), "Rejects an unknown status")
+	assertTrue(not checklist.setStatus("not-a-real-item", "pass"), "Rejects an unknown checklist item")
+	assertTrue(checklist.setStatus("uai.reuse", "fail"), "Accepts an explicit fail")
+	assertTrue(checklist.setStatus("uai.reuse", "skip"), "Accepts an explicit skip")
+	assertTrue(checklist.setStatus("uai.reuse", "pending"), "Accepts a reset to pending")
+	assertTrue(checklist.setStatus("uai.reuse", "fail"), "Records a failing client check")
+
+	local progress = checklist.progress()
+	assertEq(progress.reviewed, 2, "Counts only reviewed items")
+	assertEq(progress.passed, 1, "Counts passed items")
+	assertEq(progress.failed, 1, "Counts failed items")
+
+	assertTrue(checklist.setNote("ui.phone-portrait", "drawer overlaps the tab bar"), "Stores a review note")
+	assertEq(checklist.note("ui.phone-portrait"), "drawer overlaps the tab bar", "Returns the stored note")
+	local longNote = string.rep("x", 900)
+	assertTrue(checklist.setNote("ui.phone-portrait", longNote), "Stores an oversized note")
+	assertTrue(#checklist.note("ui.phone-portrait") <= 400, "Bounds the stored note length")
+
+	-- The checklist persists to the local executor filesystem.
+	local fsx = validationApi._env.require("runtime/fsx")
+	assertTrue(fsx.exists("validation/client_checklist.json"), "Persists the checklist to local disk")
+	local stored = fsx.read("validation/client_checklist.json")
+	assertTrue(type(stored) == "string" and stored:find("ui.phone-portrait", 1, true) ~= nil, "Persisted checklist keeps the item ids")
+	assertTrue(stored:find("pass", 1, true) ~= nil, "Persisted checklist keeps the recorded status")
+
+	-- The exported report is human-readable and carries the recorded results.
+	local reportText = checklist.exportText()
+	assertTrue(reportText:find("ui.phone-portrait", 1, true) ~= nil, "Report lists the checklist items")
+	assertTrue(reportText:find("[PASS]", 1, true) ~= nil, "Report marks reviewed items")
+	assertTrue(reportText:find("Roblox-client validation report", 1, true) ~= nil, "Report is titled for client review")
+
+	-- The tap-target audit measures real mounted geometry.
+	local screen = HV.screen()
+	local audit = hitAudit.audit(screen, { label = "workbench" })
+	assertTrue(audit ~= nil and type(audit.findings) == "table", "Audit returns a finding list")
+	assertTrue(audit.checked > 0, "Audit inspected the mounted workbench")
+	assertTrue(audit.buttons > 0, "Audit counted interactive controls")
+	assertTrue(hitAudit.summarize(audit):find("finding", 1, true) ~= nil, "Audit summary reports the finding count")
+
+	-- Synthetic geometry exercises every finding rule.
+	local Instance = HV.sandbox.Instance
+	local UDim2 = HV.sandbox.UDim2
+	local probe = Instance.new("ScreenGui")
+	probe.Name = "AuditProbe"
+	probe.Parent = HV.screen()
+	local holder = Instance.new("Frame", probe)
+	holder.Name = "Holder"
+	holder.Size = UDim2.fromOffset(200, 120)
+	holder.Position = UDim2.fromOffset(10, 10)
+	holder.ClipsDescendants = true
+	local tiny = Instance.new("TextButton", holder)
+	tiny.Name = "TinyButton"
+	tiny.Size = UDim2.fromOffset(20, 18)
+	tiny.Position = UDim2.fromOffset(0, 0)
+	tiny.Text = "x"
+	local big = Instance.new("TextButton", holder)
+	big.Name = "BigButton"
+	big.Size = UDim2.fromOffset(60, 50)
+	big.Position = UDim2.fromOffset(40, 40)
+	big.Text = "ok"
+	local clipped = Instance.new("TextLabel", holder)
+	clipped.Name = "ClippedLabel"
+	clipped.Size = UDim2.fromOffset(20, 20)
+	clipped.Position = UDim2.fromOffset(190, 100)
+	clipped.Text = "way too long label text"
+	local offScreen = Instance.new("TextButton", probe)
+	offScreen.Name = "OffScreenButton"
+	offScreen.Size = UDim2.fromOffset(50, 50)
+	offScreen.Position = UDim2.fromOffset(5000, 5000)
+	local hidden = Instance.new("TextButton", probe)
+	hidden.Name = "HiddenButton"
+	hidden.Size = UDim2.fromOffset(10, 10)
+	hidden.Visible = false
+
+	local probeReport = hitAudit.audit(probe, { minTap = 44 })
+	local byKind = {}
+	for _, finding in ipairs(probeReport.findings) do
+		byKind[finding.kind] = (byKind[finding.kind] or 0) + 1
+	end
+	assertTrue((byKind["tap-target"] or 0) >= 1, "Audit flags undersized tap targets")
+	assertTrue((byKind["clipped"] or 0) >= 1, "Audit flags controls overflowing a clipping parent")
+	assertTrue((byKind["offscreen"] or 0) >= 1, "Audit flags controls outside the screen root")
+	assertTrue((byKind["text-clipped"] or 0) >= 1, "Audit flags text that overflows its box")
+	local hiddenFlagged = false
+	for _, finding in ipairs(probeReport.findings) do
+		if tostring(finding.path):find("HiddenButton", 1, true) then hiddenFlagged = true end
+	end
+	assertTrue(not hiddenFlagged, "Audit ignores hidden controls")
+
+	-- The last audit is stored with the checklist so the report can carry it.
+	checklist.setAudit(probeReport)
+	assertTrue(checklist.audit() ~= nil, "Checklist keeps the most recent audit")
+	assertTrue(checklist.exportText():find("Tap-target audit", 1, true) ~= nil, "Export includes the audit summary")
+
+	-- The validation modal opens in-app and records a status through the UI.
+	local commands = validationApi._env.require("runtime/command_catalog")
+	local openedOk = commands.run("workbench.clientValidation")
+	assertTrue(openedOk, "Command opens the client validation modal")
+	local modal = HV.byName("ClientValidationModal")
+	assertTrue(modal ~= nil, "Validation modal is mounted")
+	assertTrue(HV.byName("ValidationRunAuditBtn") ~= nil, "Validation modal exposes the tap audit action")
+	assertTrue(HV.byName("ValidationExportBtn") ~= nil, "Validation modal exposes the report export action")
+	local passButton = HV.byName("ValidationSet_ui.phone-portrait_Pass")
+	assertTrue(passButton ~= nil, "Validation modal exposes per-item status buttons")
+	HV.click(passButton)
+	assertEq(checklist.status("ui.phone-portrait"), "pass", "UI status button records the result")
+	HV.click(HV.byName("ValidationRunAuditBtn"))
+	assertTrue(HV.byName("ValidationAuditSummary").Text:find("node", 1, true) ~= nil, "Audit action summarises the measured workbench")
+
+	validationApi.destroy()
 end)
 
 io.write(string.format("\nTest Summary: %d passed, %d failed\n", passed, failed))
