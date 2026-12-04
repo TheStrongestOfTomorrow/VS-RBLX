@@ -213,23 +213,38 @@ return function(env)
 			previewBtn.Size = UDim2.fromOffset(compact and 30 or 64, 26)
 			previewBtn.Text = compact and "◫" or "◫ Preview"
 
-			local actW = compact and 136 or (showArrows and 254 or 210)
-			actionsBar.Size = UDim2.fromOffset(actW, h - 1)
-			actionsBar.Position = UDim2.new(1, -(actW + 2), 0, 0)
-			tabsScroll.Size = UDim2.new(1, -(actW + 6), 1, -1)
-
 			local activeDoc = codeStore.active(pane)
 			local activeId = activeDoc and activeDoc.id or nil
 			local canPrev = (pane == "primary") and (activeDoc ~= nil) and languages.isPreviewable(activeDoc)
 			previewBtn.Visible = canPrev
-			local actionW = canPrev and 180 or 108
-			tabsScroll.Size = UDim2.new(1, -actionW, 1, -1)
 
-			local btnH = touchTargets and 32 or 26
-			previewBtn.Size = UDim2.fromOffset(68, btnH)
-			runBtn.Size = UDim2.fromOffset(touchTargets and 34 or 30, btnH)
-			saveBtn.Size = UDim2.fromOffset(touchTargets and 40 or 36, btnH)
-			splitBtn.Size = UDim2.fromOffset(touchTargets and 32 or 28, btnH)
+			-- Touch layouts enlarge every editor action so the bar stays tappable.
+			local btnH = touchTargets and 36 or 26
+			newTabBtn.Size = UDim2.fromOffset(touchTargets and 40 or 22, btnH)
+			allTabsBtn.Size = UDim2.fromOffset(touchTargets and 44 or 36, btnH)
+			scrollLeftBtn.Size = UDim2.fromOffset(touchTargets and 32 or 20, btnH)
+			scrollRightBtn.Size = UDim2.fromOffset(touchTargets and 32 or 20, btnH)
+			previewBtn.Size = UDim2.fromOffset(touchTargets and 72 or 68, btnH)
+			runBtn.Size = UDim2.fromOffset(touchTargets and 40 or 30, btnH)
+			saveBtn.Size = UDim2.fromOffset(touchTargets and 46 or 36, btnH)
+			splitBtn.Size = UDim2.fromOffset(touchTargets and 38 or 28, btnH)
+
+			local actW
+			if touchTargets then
+				actW = 0
+				for _, child in ipairs(actionsBar:GetChildren()) do
+					if child:IsA("GuiButton") and child.Visible then
+						actW = actW + child.Size.X.Offset + 2
+					end
+				end
+				actW = math.min(actW, math.max(140, currentBarW - 90))
+			else
+				actW = compact and 136 or (showArrows and 254 or 210)
+			end
+			actionsBar.Size = UDim2.fromOffset(actW, h - 1)
+			actionsBar.Position = UDim2.new(1, -(actW + 2), 0, 0)
+			local actionW = touchTargets and (actW + 6) or (canPrev and 180 or 108)
+			tabsScroll.Size = UDim2.new(1, -actionW, 1, -1)
 
 			tabsScroll:ClearAllChildren()
 			P.list(tabsScroll, Enum.FillDirection.Horizontal, 1)
@@ -279,7 +294,7 @@ return function(env)
 					titleX = 44
 				end
 
-				local closeSize = touchTargets and 26 or 20
+				local closeSize = touchTargets and 30 or 20
 				P.label(tabBtn, {
 					size = UDim2.new(1, -(titleX + closeSize + 8), 1, 0),
 					pos = UDim2.fromOffset(titleX, 0),
@@ -383,12 +398,12 @@ return function(env)
 			height = function() return h end,
 			setMobileMode = function(flag)
 				mobileMode = flag == true
-				h = mobileMode and 42 or (touchDesktopMode and 38 or theme.sizes.tabBar)
+				h = (mobileMode or touchDesktopMode) and 42 or theme.sizes.tabBar
 				rebuild()
 			end,
 			setTouchDesktopMode = function(flag)
 				touchDesktopMode = flag == true and not mobileMode
-				h = mobileMode and 42 or (touchDesktopMode and 38 or theme.sizes.tabBar)
+				h = (mobileMode or touchDesktopMode) and 42 or theme.sizes.tabBar
 				rebuild()
 			end,
 			setTransparency = function(bgTrans)

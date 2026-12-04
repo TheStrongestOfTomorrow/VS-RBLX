@@ -403,7 +403,7 @@ return function(env)
 			local bgTrans = 1.0 - win.opacity
 			sideBarFrame.BackgroundTransparency = drawerLayout and math.min(0.15, bgTrans) or bgTrans
 			local effTitleH = mobileMode and 38 or TITLE_H
-			local effTabH = mobileMode and 42 or (compactTouch and 38 or TAB_H)
+			local effTabH = (mobileMode or compactTouch) and 42 or TAB_H
 			local showStatus = (not zenMode) and (not mobileMode) and (not compactTouch)
 			local effStatusH = showStatus and STATUS_H or 0
 			local bodyAvailH = math.max(0, winH - effTitleH - effStatusH)

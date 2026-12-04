@@ -75,6 +75,8 @@ return function(env)
 		lbl.Text = tostring(props.text or "")
 		lbl.RichText = props.rich == true
 		lbl.TextWrapped = props.wrap == true
+		-- Only labels that opt in elide their text: decorative glyph labels (tree
+		-- chevrons, icon glyphs) must never be replaced by an ellipsis.
 		lbl.TextTruncate = props.truncate and Enum.TextTruncate.AtEnd or Enum.TextTruncate.None
 		lbl.TextXAlignment = props.alignX or Enum.TextXAlignment.Left
 		lbl.TextYAlignment = props.alignY or Enum.TextYAlignment.Center
@@ -101,6 +103,7 @@ return function(env)
 		btn.TextColor3 = props.color or theme.color.sideBarText
 		btn.Text = tostring(props.text or "")
 		btn.TextXAlignment = props.alignX or Enum.TextXAlignment.Center
+		btn.TextTruncate = Enum.TextTruncate.AtEnd
 		if props.zIndex then btn.ZIndex = props.zIndex end
 		if props.order then btn.LayoutOrder = props.order end
 		if props.visible ~= nil then btn.Visible = props.visible end

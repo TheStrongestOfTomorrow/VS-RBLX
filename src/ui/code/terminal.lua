@@ -15,6 +15,7 @@ return function(env)
 	local codeStore = env.require("runtime/code_store")
 	local http = env.require("net/http")
 	local terminalCmds = env.require("tools/terminal_cmds")
+	local responsive = env.require("ui/responsive")
 
 	local M = {}
 
@@ -40,9 +41,18 @@ return function(env)
 			zIndex = 21,
 		})
 
+		-- Touch devices get a taller panel header so the panel tabs and actions
+		-- stay reachable with a finger.
+		local touchTargets = false
+		pcall(function()
+			touchTargets = responsive.isTouchDevice() == true
+		end)
+		local headerH = touchTargets and 40 or 28
+		local actionH = touchTargets and 34 or 22
+
 		local header = P.frame(root, {
 			name = "PanelHeader",
-			size = UDim2.new(1, 0, 0, 28),
+			size = UDim2.new(1, 0, 0, headerH),
 			pos = UDim2.fromOffset(0, 1),
 			bg = theme.color.panelHeader,
 			zIndex = 21,
@@ -50,7 +60,7 @@ return function(env)
 
 		local tabRow = P.scroll(header, {
 			name = "PanelHeaderTabs",
-			size = UDim2.new(1, -112, 1, 0),
+			size = UDim2.new(1, -(touchTargets and 138 or 112), 1, 0),
 			pos = UDim2.fromOffset(6, 0),
 			direction = Enum.ScrollingDirection.X,
 			autoCanvas = Enum.AutomaticSize.X,
@@ -64,22 +74,22 @@ return function(env)
 
 		local bodyArea = P.frame(root, {
 			name = "PanelBody",
-			size = UDim2.new(1, 0, 1, -29),
-			pos = UDim2.fromOffset(0, 29),
+			size = UDim2.new(1, 0, 1, -(headerH + 1)),
+			pos = UDim2.fromOffset(0, headerH + 1),
 			zIndex = 21,
 		})
 		bodyArea.BackgroundTransparency = 1
 
 		local rightBtns = P.frame(header, {
-			size = UDim2.fromOffset(102, 28),
-			pos = UDim2.new(1, -106, 0, 0),
+			size = UDim2.fromOffset(touchTargets and 128 or 102, headerH),
+			pos = UDim2.new(1, -(touchTargets and 132 or 106), 0, 0),
 			zIndex = 22,
 		})
 		P.list(rightBtns, Enum.FillDirection.Horizontal, 4, Enum.HorizontalAlignment.Right, Enum.VerticalAlignment.Center)
 
 		local newTermBtn = P.button(rightBtns, {
 			name = "NewTerminalSessionBtn",
-			size = UDim2.fromOffset(24, 22),
+			size = UDim2.fromOffset(touchTargets and 32 or 24, actionH),
 			text = "+",
 			bold = true,
 			textSize = 13,
@@ -94,7 +104,7 @@ return function(env)
 
 		P.button(rightBtns, {
 			name = "ClearPanelBtn",
-			size = UDim2.fromOffset(38, 22),
+			size = UDim2.fromOffset(touchTargets and 46 or 38, actionH),
 			text = "Clear",
 			textSize = 11,
 			color = theme.color.muted,
@@ -109,7 +119,7 @@ return function(env)
 		})
 		P.button(rightBtns, {
 			name = "HidePanelBtn",
-			size = UDim2.fromOffset(24, 22),
+			size = UDim2.fromOffset(touchTargets and 32 or 24, actionH),
 			text = "✕",
 			textSize = 11,
 			color = theme.color.muted,
@@ -354,7 +364,7 @@ return function(env)
 		local function updateTabButtonWidth(btn, txt)
 			if not btn then return end
 			btn.Text = txt
-			btn.Size = UDim2.fromOffset(#txt * 7 + 16, 26)
+			btn.Size = UDim2.fromOffset(#txt * 7 + (touchTargets and 30 or 16), touchTargets and 34 or 26)
 		end
 
 		local function renderProblems()
@@ -656,7 +666,7 @@ return function(env)
 		for idx, spec in ipairs(TABS) do
 			local btn = P.button(tabRow, {
 				name = "PanelTab_" .. spec.id,
-				size = UDim2.fromOffset(#spec.label * 7 + 18, 26),
+				size = UDim2.fromOffset(#spec.label * 7 + (touchTargets and 30 or 18), touchTargets and 34 or 26),
 				text = spec.label,
 				bold = true,
 				textSize = 11,

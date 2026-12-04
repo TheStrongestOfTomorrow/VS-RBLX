@@ -766,7 +766,7 @@ check("9. Combined Sprint 4 + Sprint 5: Multi-Language Live Split Preview Engine
 	HMobile.setViewport(390, 844)
 	assertEq(HMobile.byName("MobileQuickKeysBar").Visible, false, "Desktop Mode does not inherit Acode Quick-Keys")
 	assertEq(HMobile.byName("MobileDrawerBtn").Visible, true, "Compact touch Desktop retains a reachable workspace drawer button")
-	assertEq(HMobile.byName("TabBar_primary").Size.Y.Offset, 38, "Compact touch Desktop uses larger tabs without switching to Acode styling")
+	assertEq(HMobile.byName("TabBar_primary").Size.Y.Offset, 42, "Compact touch Desktop uses finger-sized tabs without switching to Acode styling")
 	assertEq(HMobile.byName("ActivityBar").Visible, false, "Compact touch Desktop hides the width-consuming activity rail")
 	assertEq(HMobile.byName("PrimarySideBar").Visible, false, "Compact touch Desktop keeps the workspace drawer closed by default")
 	assertEq(HMobile.byName("MainEditorAndPanelStack").Size.X.Scale, 1, "Compact touch Desktop gives the editor the full available width")
@@ -2152,7 +2152,7 @@ check("14. Touch Desktop Responsive Matrix: orientations, keyboard, drawer, AI o
 		if compact then
 			assertEq(HM.byName("ActivityBar").Visible, false, label .. " collapses the width-consuming Activity Bar")
 			assertEq(HM.byName("MobileDrawerBtn").Visible, true, label .. " exposes workspace navigation")
-			assertEq(HM.byName("TabBar_primary").Size.Y.Offset, 38, label .. " keeps touch-sized Desktop tabs")
+			assertEq(HM.byName("TabBar_primary").Size.Y.Offset, 42, label .. " keeps finger-sized Desktop tabs")
 			HM.click(HM.byName("MobileDrawerBtn"))
 			assertEq(HM.byName("PrimarySideBar").Visible, true, label .. " opens the overlay drawer")
 			HM.click(HM.byName("MobileDrawerBackdrop"))
@@ -2328,6 +2328,61 @@ check("15. Client Validation Kit: checklist model, persistence, tap-target audit
 	assertTrue(HV.byName("ValidationAuditSummary").Text:find("node", 1, true) ~= nil, "Audit action summarises the measured workbench")
 
 	validationApi.destroy()
+end)
+
+check("16. Compact Touch Layout Audit: title-bar targets, toast placement and runtime tap audit", function()
+	local HT = mockEnv.new({
+		width = 320,
+		height = 568,
+		touch = true,
+		context = { skipFirstBootPrompts = true },
+	})
+	local touchApi, touchBootErr = HT.boot("dist/vsrblx.lua")
+	assertTrue(touchApi ~= nil, "Booted compact touch fixture: " .. tostring(touchBootErr))
+	touchApi.setMobileMode(false, { silent = true })
+
+	-- Title-bar controls grow to finger-friendly sizes on a compact touch bar.
+	local rightControls = { "MobileModeBtn", "CompactMoreBtn", "MinimizeWindowBtn", "MaximizeWindowBtn", "CloseWindowBtn" }
+	for _, name in ipairs(rightControls) do
+		local button = HT.byName(name)
+		assertTrue(button ~= nil and button.Visible, name .. " stays reachable on a compact touch bar")
+		assertTrue(button.Size.X.Offset >= 36, name .. " widens to a finger-friendly target on touch")
+	end
+	local aiButton = HT.byName("AiChatBtn")
+	assertTrue(aiButton ~= nil, "AI toggle exists on the title bar")
+	if not aiButton.Visible then
+		-- Ultra-narrow bars move the secondary toggles into the overflow menu.
+		local menu = touchApi._env.require("runtime/command_catalog")
+		assertTrue(menu.search("resize"), "Overflow menu exposes the resize toggle on ultra-narrow touch bars")
+	end
+
+	-- Toasts must stay on-screen: a fixed bottom-right offset hid them on phones.
+	local overlay = touchApi._env.require("ui/overlay")
+	overlay.toast("Compact touch toast", "info", 5)
+	local toast = HT.byName("Toast")
+	assertTrue(toast ~= nil, "Toast card was created")
+	local toastPos, toastSize = toast.AbsolutePosition, toast.AbsoluteSize
+	assertTrue(toastPos.X >= 0 and toastPos.Y >= 0, "Toast starts inside the viewport")
+	assertTrue(toastPos.X + toastSize.X <= 320 + 1, "Toast stays inside the right edge of the viewport")
+	assertTrue(toastPos.Y + toastSize.Y <= 568 + 1, "Toast stays inside the bottom edge of the viewport")
+
+	-- Dialog actions grow for touch as well.
+	overlay.confirm({ title = "Touch confirm", message = "Touch sized actions", primaryText = "Load & Open UAI", onPrimary = function() end })
+	local confirmBtn = HT.byName("ConfirmPrimaryBtn")
+	assertTrue(confirmBtn ~= nil, "Confirm dialog rendered")
+	assertTrue(confirmBtn.Size.Y.Offset >= 40, "Confirm actions are finger-sized on touch")
+	assertTrue(confirmBtn.Size.X.Offset >= 15 * 7 + 20, "Confirm actions fit their own label")
+	overlay.closeModal()
+
+	-- The runtime audit of the mounted workbench finds no off-screen or clipped controls.
+	local report = touchApi.hitAudit.audit(HT.screen(), { label = "workbench", minTap = 32 })
+	assertTrue(report ~= nil and type(report.findings) == "table", "Runtime audit produced a report")
+	for _, finding in ipairs(report.findings) do
+		assertTrue(finding.kind ~= "offscreen", "No control sits outside the screen: " .. tostring(finding.path))
+		assertTrue(finding.kind ~= "clipped", "No control overflows a clipping parent: " .. tostring(finding.path))
+	end
+
+	touchApi.destroy()
 end)
 
 io.write(string.format("\nTest Summary: %d passed, %d failed\n", passed, failed))

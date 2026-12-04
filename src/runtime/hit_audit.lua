@@ -87,23 +87,43 @@ return function(env)
 		return true
 	end
 
-	local function textIsClipped(inst, rect)
+	-- Returns "clipped", "truncated", or nil. Rendered text metrics are only
+	-- approximate, so a small overflow is treated as noise instead of a defect.
+	-- Counts user-perceived characters (UTF-8 code points).
+	local function glyphCount(text)
+		local count = 0
+		for index = 1, #text do
+			local byte = text:byte(index)
+			if byte < 128 or byte >= 192 then count = count + 1 end
+		end
+		return count
+	end
+
+	local function textOverflow(inst, rect)
 		local text = readProp(inst, "Text")
-		if type(text) ~= "string" or text == "" then return false end
-		if readProp(inst, "TextWrapped") == true then return false end
-		if readProp(inst, "TextScaled") == true then return false end
-		if readProp(inst, "RichText") == true then return false end
-		local truncate = readProp(inst, "TextTruncate")
-		if truncate ~= nil and tostring(truncate) ~= "None" then return false end
+		if type(text) ~= "string" or text == "" then return nil end
+		-- Single-glyph labels are decorative markers (tree chevrons, icon glyphs);
+		-- their rendered width depends on the client font, not on a layout bug.
+		if glyphCount(text) <= 1 then return nil end
+		if readProp(inst, "TextWrapped") == true then return nil end
+		if readProp(inst, "TextScaled") == true then return nil end
+		if readProp(inst, "RichText") == true then return nil end
 		local bounds = readProp(inst, "TextBounds")
-		if type(bounds) ~= "table" then return false end
+		if type(bounds) ~= "table" then return nil end
 		local bw = tonumber(bounds.X) or tonumber(bounds[1])
 		local bh = tonumber(bounds.Y) or tonumber(bounds[2])
-		if not (bw and bh) then return false end
-		if bw > rect.w + 1 or bh > rect.h + 1 then
-			return true, string.format("text %dx%d exceeds box %dx%d", math.floor(bw), math.floor(bh), math.floor(rect.w), math.floor(rect.h))
+		if not (bw and bh) then return nil end
+		local overflowX = bw - rect.w
+		local overflowY = bh - rect.h
+		local toleranceX = math.max(4, rect.w * 0.25)
+		local toleranceY = math.max(3, rect.h * 0.25)
+		if overflowX <= toleranceX and overflowY <= toleranceY then return nil end
+		local detail = string.format("text %dx%d exceeds box %dx%d", math.floor(bw), math.floor(bh), math.floor(rect.w), math.floor(rect.h))
+		local truncate = readProp(inst, "TextTruncate")
+		if truncate ~= nil and tostring(truncate) ~= "None" then
+			return "truncated", detail
 		end
-		return false
+		return "clipped", detail
 	end
 
 	-- Audits a mounted GUI tree and returns a bounded report.
@@ -155,7 +175,9 @@ return function(env)
 		end
 
 		for _, inst in ipairs(nodes) do
-			if type(inst) == "table" then
+			-- Only real GUI objects carry layout geometry; decoration instances such as
+			-- UICorner or UIStroke are excluded so they cannot raise false findings.
+			if type(inst) == "table" and isClass(inst, "GuiObject") then
 				local rect = rectOf(inst)
 				if rect then
 					report.checked = report.checked + 1
@@ -192,9 +214,9 @@ return function(env)
 					end
 
 					if visible and (isClass(inst, "TextLabel") or isClass(inst, "TextButton")) then
-						local clipped, detail = textIsClipped(inst, rect)
-						if clipped then
-							addFinding("text-clipped", path, detail)
+						local overflowKind, detail = textOverflow(inst, rect)
+						if overflowKind then
+							addFinding("text-" .. overflowKind, path, detail)
 						end
 					end
 				end

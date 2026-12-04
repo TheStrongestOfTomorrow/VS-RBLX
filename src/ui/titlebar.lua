@@ -469,6 +469,8 @@ return function(env)
 		end)
 
 		local iconBtnSpecs = {}
+		local iconHolders = {}
+
 		local function makeIconBtn(name, iconName, order, hoverCol, onClick)
 			local b = P.button(rightCluster, {
 				name = name,
@@ -486,6 +488,7 @@ return function(env)
 			})
 			icons.codicon(holder, iconName, 16, theme.color.titleBarText, 35)
 			iconBtnSpecs[#iconBtnSpecs + 1] = { holder = holder, iconName = iconName }
+			iconHolders[name] = holder
 			return b
 		end
 
@@ -529,21 +532,45 @@ return function(env)
 					{ separator = true },
 					{ label = "✦ Toggle Integrated AI Sidebar", shortcut = "Ctrl+Alt+I", onClick = function() commands.run("ai.toggleChat") end },
 					{ label = "✦ Inline AI Code Edit...", shortcut = "Ctrl+I", onClick = function() commands.run("ai.inlineEdit") end },
+					{ label = "⤢ Toggle Resize Mode (ON/OFF)", onClick = function() commands.run("window.toggleResizeMode") end },
 					{ label = "🔐 Zero-Knowledge Master Vault...", onClick = function() commands.run("vault.open") end },
 				}
 				overlay.dropdown(p.X, p.Y + h + 2, items, 230)
 			end,
 		})
 
-		makeIconBtn("MinimizeWindowBtn", "minimize", 6, nil, function()
+		local touchControls = {}
+		local function registerTouchControl(btn, holder)
+			touchControls[#touchControls + 1] = {
+				btn = btn,
+				holder = holder,
+				natural = btn.Size.X.Offset,
+				naturalHeight = btn.Size.Y.Offset,
+			}
+		end
+
+		local minimizeWindowBtn = makeIconBtn("MinimizeWindowBtn", "minimize", 6, nil, function()
 			if callbacks.onMinimize then callbacks.onMinimize() end
 		end)
-		makeIconBtn("MaximizeWindowBtn", "maximize", 7, nil, function()
+		local maximizeWindowBtn = makeIconBtn("MaximizeWindowBtn", "maximize", 7, nil, function()
 			if callbacks.onMaximize then callbacks.onMaximize() end
 		end)
-		makeIconBtn("CloseWindowBtn", "close", 8, Color3.fromRGB(232, 17, 35), function()
+		local closeWindowBtn = makeIconBtn("CloseWindowBtn", "close", 8, Color3.fromRGB(232, 17, 35), function()
 			if callbacks.onClose then callbacks.onClose() end
 		end)
+
+		registerTouchControl(aiChatBtn)
+		registerTouchControl(vaultBtn)
+		registerTouchControl(resizeModeBtn)
+		registerTouchControl(mobileToggleBtn)
+		registerTouchControl(compactMoreBtn)
+		registerTouchControl(zenBtn)
+		registerTouchControl(toggleSidebarBtn)
+		registerTouchControl(togglePanelBtn)
+		registerTouchControl(splitEditorBtn)
+		registerTouchControl(minimizeWindowBtn, iconHolders.MinimizeWindowBtn)
+		registerTouchControl(maximizeWindowBtn, iconHolders.MaximizeWindowBtn)
+		registerTouchControl(closeWindowBtn, iconHolders.CloseWindowBtn)
 
 		local currentBarWidth = 980
 		local isCompactWidth = false
@@ -599,6 +626,60 @@ return function(env)
 			splitEditorBtn.Visible = showFullRight
 			compactMoreBtn.Visible = not showFullRight
 			vaultBtn.Visible = not isUltraCompact
+			if compactTouchMode and currentBarWidth < 460 then
+				-- Ultra-narrow touch bars move the AI and resize toggles into the
+				-- overflow menu so the remaining controls can grow to finger size.
+				aiChatBtn.Visible = false
+				resizeModeBtn.Visible = false
+			else
+				aiChatBtn.Visible = true
+				resizeModeBtn.Visible = true
+			end
+
+			-- Touch targets: on compact touch viewports the title-bar controls were
+			-- sized for a mouse cursor. Widen them as far as the bar width allows so
+			-- they stay reachable with a finger.
+			if compactTouchMode then
+				local visibleControls, naturalTotal = {}, 0
+				for _, control in ipairs(touchControls) do
+					if control.btn.Visible then
+						visibleControls[#visibleControls + 1] = control
+						naturalTotal = naturalTotal + control.natural
+					end
+				end
+				local count = #visibleControls
+				if count > 0 then
+					local leftBudget = currentBarWidth - (isUltraCompact and 58 or 98) - 10
+					local budget = math.max(count * 26, leftBudget)
+					local target = 40
+					local extra = budget - naturalTotal
+					if extra < count * (target - 26) then
+						target = 26 + math.floor(math.max(0, extra) / count)
+					end
+					target = math.max(26, math.min(44, target))
+					for _, control in ipairs(visibleControls) do
+						local width = math.max(control.natural, target)
+						local height = math.max(control.naturalHeight, 26)
+						control.btn.Size = UDim2.fromOffset(width, height)
+						if control.holder then
+							control.holder.Position = UDim2.fromOffset(math.floor((width - 16) / 2), math.floor((height - 16) / 2))
+						end
+					end
+				end
+				drawerBtn.Size = UDim2.fromOffset(40, h - 2)
+				compactMenuBtn.Size = UDim2.fromOffset(math.max(48, compactMenuBtn.Size.X.Offset), 26)
+				-- Keep the compact menu clear of the widened drawer button.
+				local menuX = drawerBtn.Position.X.Offset + drawerBtn.Size.X.Offset + 4
+				compactMenuBtn.Position = UDim2.fromOffset(menuX, math.floor((h - 26) * 0.5))
+			else
+				for _, control in ipairs(touchControls) do
+					control.btn.Size = UDim2.fromOffset(control.natural, control.naturalHeight)
+					if control.holder then
+						control.holder.Position = UDim2.fromOffset(math.floor((control.natural - 16) / 2), math.floor((control.naturalHeight - 16) / 2))
+					end
+				end
+				drawerBtn.Size = UDim2.fromOffset(34, h - 2)
+			end
 
 			local rightW
 			if showFullRight then
@@ -610,11 +691,22 @@ return function(env)
 			else
 				rightW = 244
 			end
+			-- The cluster must fit every visible control, otherwise the widened
+			-- touch targets would spill out of the title bar.
+			local clusterWidth = 0
+			for _, child in ipairs(rightCluster:GetChildren()) do
+				if child:IsA("GuiButton") and child.Visible then
+					clusterWidth = clusterWidth + child.Size.X.Offset
+				end
+			end
+			rightW = math.max(rightW, clusterWidth + 8)
 			rightCluster.Size = UDim2.fromOffset(rightW, h)
 			rightCluster.Position = UDim2.new(1, -rightW, 0, 0)
 
 			-- Left occupied width & Center Search Pill exact non-overlapping slot
-			local leftOccupied = mobileMode and 42 or (compactTouchMode and 98 or (isCompactWidth and (isUltraCompact and 58 or 84) or 288))
+			local leftOccupied = mobileMode and 42 or (compactTouchMode
+				and (drawerBtn.Position.X.Offset + drawerBtn.Size.X.Offset + 4 + compactMenuBtn.Size.X.Offset + 8)
+				or (isCompactWidth and (isUltraCompact and 58 or 84) or 288))
 			local availCenter = currentBarWidth - leftOccupied - rightW - 12
 			if availCenter < 30 then
 				centerPill.Visible = false
