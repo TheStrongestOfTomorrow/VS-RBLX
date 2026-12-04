@@ -392,6 +392,39 @@ return function(env)
 		return true
 	end
 
+	local function migrateLegacyConfigSecrets()
+		if type(unlockedSecrets) ~= "table" then return false end
+		local changed = false
+		local pat = tostring(config.get("github.token", "") or "")
+		if pat ~= "" and unlockedSecrets["github.token"] == nil then unlockedSecrets["github.token"] = pat; changed = true end
+		local keys = config.get("ai.keys", nil)
+		if type(keys) == "table" then
+			for providerId, value in pairs(keys) do
+				if type(value) == "string" and value ~= "" then
+					local secretName = "ai.key." .. tostring(providerId)
+					if unlockedSecrets[secretName] == nil then unlockedSecrets[secretName] = value; changed = true end
+				end
+			end
+		end
+		local pools = config.get("ai.keypool", nil)
+		if type(pools) == "table" then
+			for providerId, value in pairs(pools) do
+				if type(value) == "table" and #value > 0 and #value <= 5 then
+					local secretName = "ai.keypool." .. tostring(providerId)
+					if unlockedSecrets[secretName] == nil then unlockedSecrets[secretName] = value; changed = true end
+				end
+			end
+		end
+		return changed
+	end
+
+	local function scrubLegacyConfigSecrets()
+		config.set("github.token", "", { quiet = true })
+		config.set("ai.keys", {}, { quiet = true })
+		config.set("ai.keypool", {}, { quiet = true })
+		config.saveNow()
+	end
+
 	-- Opt out on first boot ("Leave It / Don't Want To") -> keeps everything unencrypted!
 	function M.optOut()
 		sessionEncKey = nil
@@ -419,12 +452,9 @@ return function(env)
 		sessionSalt = salt
 		sessionIter = DEFAULT_ITERS
 
-		-- Migrate any existing plaintext PAT and scrub it from `settings.json`!
-		local existingPat = tostring(config.get("github.token", "") or "")
+		-- Migrate existing plaintext credentials and API-key pools before enabling encryption.
 		unlockedSecrets = {}
-		if existingPat ~= "" then
-			unlockedSecrets["github.token"] = existingPat
-		end
+		migrateLegacyConfigSecrets()
 
 		local okW, wErr = writeVaultEnvelope()
 		if not okW then
@@ -432,8 +462,8 @@ return function(env)
 			return false, tostring(wErr)
 		end
 
-		-- Scrub plaintext token from settings.json permanently!
-		config.set("github.token", "", { quiet = true })
+		-- Scrub all migrated plaintext secrets from settings.json permanently!
+		scrubLegacyConfigSecrets()
 		config.set("vault.mode", "encrypted", { quiet = true })
 		config.set("vault.promptedOnce", true, { immediate = true })
 		config.saveNow()
@@ -487,14 +517,65 @@ return function(env)
 		sessionIter = iters
 		unlockedSecrets = secrets
 
-		-- Ensure plaintext config stays scrubbed
-		if config.get("github.token", "") ~= "" then
-			config.set("github.token", "", { immediate = true })
+		-- Migrate legacy plaintext credentials/key pools, persist them encrypted, then scrub settings.
+		local migrated = migrateLegacyConfigSecrets()
+		if migrated then
+			local saved, saveErr = writeVaultEnvelope()
+			if not saved then
+				sessionEncKey, sessionMacKey, sessionSalt, unlockedSecrets = nil, nil, nil, nil
+				return false, tostring(saveErr or "Could not persist migrated Vault secrets")
+			end
 		end
+		scrubLegacyConfigSecrets()
 
 		log.info("vault", "Master Vault unlocked in memory")
 		M.changed:fire("unlocked")
 		return true
+	end
+
+	local function safeBackupPath(path)
+		local value = tostring(path or ""):gsub("\\", "/")
+		if #value > 240 or value:sub(1, 8) ~= "backups/" or value:find("..", 1, true)
+			or value:find("//", 1, true) or not value:match("^[%w%._/%-]+%.json$") then
+			return nil, "Backup path must be a safe backups/*.json relative path"
+		end
+		return value
+	end
+
+	function M.exportBackup(path)
+		if not M.isEncrypted() then return false, "Enable Master Vault encryption before exporting a vault backup" end
+		local target, pathErr = safeBackupPath(path or ("backups/vault-" .. tostring(os.time()) .. ".json"))
+		if not target then return false, pathErr end
+		if fsx.read(target) ~= nil then return false, "Backup destination already exists; choose a new path" end
+		local raw = fsx.read(VAULT_FILE)
+		if type(raw) ~= "string" or raw == "" then return false, "Encrypted vault file is missing" end
+		local ok, err = fsx.write(target, raw)
+		if ok ~= true then return false, tostring(err or "Could not write encrypted backup") end
+		return true, target
+	end
+
+	function M.importBackup(path, passphrase, replaceConfirmed)
+		if replaceConfirmed ~= true then return false, "Explicit confirmation is required before replacing the active vault" end
+		local source, pathErr = safeBackupPath(path)
+		if not source then return false, pathErr end
+		local raw = fsx.read(source)
+		if type(raw) ~= "string" or #raw == 0 or #raw > 2097152 then return false, "Backup is missing or exceeds the 2 MiB safety limit" end
+		local envelope = util.jsonDecode(raw)
+		if type(envelope) ~= "table" or envelope.v ~= 1 or type(envelope.salt) ~= "string"
+			or type(envelope.nonce) ~= "string" or type(envelope.ct) ~= "string" or type(envelope.tag) ~= "string" then
+			return false, "Backup does not contain a supported encrypted vault envelope"
+		end
+		local previous = fsx.read(VAULT_FILE)
+		local wrote, writeErr = fsx.write(VAULT_FILE, raw)
+		if wrote ~= true then return false, tostring(writeErr or "Could not stage imported vault") end
+		local unlocked, unlockErr = M.unlock(passphrase)
+		if not unlocked then
+			if type(previous) == "string" then pcall(fsx.write, VAULT_FILE, previous) else pcall(fsx.delete, VAULT_FILE) end
+			return false, tostring(unlockErr or "Backup authentication failed; active vault was restored")
+		end
+		config.set("vault.mode", "encrypted", { quiet = true })
+		config.set("vault.promptedOnce", true, { immediate = true })
+		return true, source
 	end
 
 	-- Lock Vault immediately (wiping derived keys and decrypted PAT from RAM!)

@@ -62,7 +62,7 @@ check("1. Boot dist/vsrblx.lua via loadstring(game:HttpGet(...))() with zero loa
 
 	assertEq(api.version, "1.0.0", "SDK version")
 	assertTrue(api.buildId:find("^1%.0%.0%-") ~= nil, "Deterministic FNV-1a build ID bound from __VSRBLX_BUILD")
-	assertTrue(api._env.moduleTotal == 93, "All 93 __VSRBLX_MODULES registered in lexical table")
+	assertTrue(api._env.moduleTotal == 97, "All 97 __VSRBLX_MODULES registered in lexical table")
 	assertTrue(H.sandbox.getgenv().VSRBLX == api, "Registered on getgenv().VSRBLX")
 
 	-- First-boot Master Vault onboarding modal surfaces automatically and allows opting out ("Leave Unencrypted")
@@ -570,6 +570,10 @@ check("8. Combined Sprint 3: Multi-Session Terminal, Roblox LogService & Eyedrop
 	api.codeStore.updateContent(mainDoc.id, 'local h = require("src/helper_mod")\nlocal bonus = 10\nreturn h.answer + bonus\n')
 	local markers = api.codeDiff.lineMarkers(api.git.originalContent("src/main.luau"), mainDoc.content)
 	assertTrue(markers[2] ~= nil or markers[3] ~= nil, "Computed live Git gutter diff markers against HEAD")
+	local stagedHunks = api.codeDiff.hunks("alpha\nbeta\ngamma\ndelta\nomega\n", "ALPHA\nbeta\ngamma\nDELTA\nomega\n")
+	assertEq(#stagedHunks, 2, "Inline change preview groups separated edits into independently applicable hunks")
+	local firstHunkApplied = api.codeDiff.applyHunk("alpha\nbeta\ngamma\ndelta\nomega\n", stagedHunks[1])
+	assertEq(firstHunkApplied, "ALPHA\nbeta\ngamma\ndelta\nomega\n", "Applying one preview hunk preserves unrelated proposal sections")
 	assertTrue(H.byName("GitDiffBar_2") ~= nil, "Editor gutter created GitDiffBar widgets")
 
 	local diffDoc = api.codeStore.openDiff("src/main.luau", api.git.originalContent("src/main.luau"), mainDoc.content)
@@ -955,6 +959,33 @@ check("10. Finale 6A + Finale 6B: Deep LSP-Style IntelliSense Engine & Locked 5-
 	api.runCommand("ext.luau-buffer-power-tools.sortLines")
 	assertEq(sortDoc.content, "alpha\nmango\nzebra", "Installed `toolbar-tool` sorted buffer lines declaratively!")
 
+	-- Portable non-secret settings + extension bundle with import-conflict review.
+	assertTrue(api.aiProviders.setApiKeyPool("custom", { "pool-first-secret", "pool-second-secret" }, true), "Create a non-Vault key-pool fixture for portable secret filtering")
+	api.config.set("portableFixture", "before", { immediate = true, quiet = true })
+	local portableRaw = assert(api.portableBundle.create())
+	assertEq(portableRaw:find("ghp_ultra_secret_pat_v2A_98765", 1, true), nil, "Portable bundles never include plaintext GitHub credentials")
+	assertEq(portableRaw:find("checkpoint-test-key", 1, true), nil, "Portable bundles never include provider API key values")
+	assertEq(portableRaw:find("pool-first-secret", 1, true), nil, "Portable bundles never include Vault-backed key-pool entries")
+	local decodedPortableDebug = json.decode(portableRaw)
+	assertTrue(type(decodedPortableDebug.extensions) == "table" and #decodedPortableDebug.extensions >= 1, "Serialized portable bundle encodes extension array")
+	local portablePreview = assert(api.portableBundle.preview(portableRaw))
+	assertTrue(#portablePreview.extensions + #portablePreview.existingExtensions >= 4, "Portable bundle includes installed extensions and marks current installs for conflict review")
+	local portableSaved, portablePath = api.portableBundle.export("backups/test-portable.json")
+	local portableFilePreview, portableFileErr
+	if portableSaved then portableFilePreview, portableFileErr = api.portableBundle.previewFile(portablePath) end
+	assertTrue(portableSaved and portableFilePreview ~= nil, "Portable bundles export to and can be previewed from a bounded local backup path: " .. tostring(portablePath) .. " / " .. tostring(portableFileErr))
+	api.config.set("portableFixture", "after", { immediate = true, quiet = true })
+	local portableApplied, portableErr, conflicts = api.portableBundle.apply(portablePreview, { confirm = true, installExtensions = false })
+	assertEq(portableApplied, false, "Portable import refuses to overwrite conflicting settings without explicit review")
+	assertTrue(type(conflicts) == "table" and #conflicts >= 1, "Import preview identifies the conflicting setting keys")
+	assertTrue(api.portableBundle.apply(portablePreview, { confirm = true, overwriteSettings = true, installExtensions = false }), "Reviewed portable settings import applies after explicit overwrite consent")
+	assertEq(api.config.get("portableFixture"), "before", "Approved import restores the selected portable value")
+	assertTrue(api.aiProviders.setApiKeyPool("custom", { "pool-first-secret", "pool-second-secret" }, true), "Recreate plaintext pool fixture after applying a portable bundle")
+	local forgedPortable = assert(api.portableBundle.preview('{"format":"vsrblx-portable","version":1,"settings":{"github":{"token":"leak"},"vault":{"mode":"off"},"ai":{"keys":{"openai":"leak"},"keypool":{"custom":["pool-leak"]},"model":"gpt-4o"}},"extensions":[]}'))
+	assertEq(forgedPortable.settings.github.token, nil, "Imported portable credentials are filtered at parse time")
+	assertEq(forgedPortable.settings.vault, nil, "Imported Vault controls are not accepted from portable bundles")
+	assertEq(forgedPortable.settings.ai.keypool, nil, "Imported provider key pools are recursively filtered")
+
 	-- (4) Live GitHub Issues Hub Sync: 1 Valid Community Issue (#101) + 1 Malicious Issue (#102)
 	local validIssueMd = api.extensionHub.generateIssueMarkdown({
 		id = "emerald-matrix-theme",
@@ -1032,6 +1063,10 @@ check("11. Combined Sprint v2A (v2.1 + v2.2): Movable Mobile Window, Draggable P
 	assertTrue(okVault == true, "Created Zero-Knowledge Master Vault: " .. tostring(vErr))
 	assertTrue(vault.isEncrypted() == true and vault.isUnlocked() == true, "Vault is encrypted & session unlocked")
 	assertTrue(H.sandbox.isfile("VSRBLX/vault.enc"), "Encrypted VSRBLX/vault.enc persisted to executor disk")
+	local backupOk, backupPath = vault.exportBackup("backups/test-vault.json")
+	assertTrue(backupOk and backupPath == "backups/test-vault.json", "Exported a user-selected encrypted-only Vault backup")
+	assertEq(api.fs.read(backupPath), H.sandbox.readfile("VSRBLX/vault.enc"), "Vault backup contains the encrypted envelope, not decrypted secrets")
+	assertEq(vault.importBackup(backupPath, "MasterKey#2026!RBLX", false), false, "Vault import refuses replacement without explicit confirmation")
 
 	-- Verify ZERO plaintext leakage in `VSRBLX/vault.enc` AND `VSRBLX/settings.json`!
 	local rawVaultDisk = H.sandbox.readfile("VSRBLX/vault.enc")
@@ -1039,6 +1074,7 @@ check("11. Combined Sprint v2A (v2.1 + v2.2): Movable Mobile Window, Draggable P
 	assertEq(rawVaultDisk:find("ghp_ultra_secret_pat_v2A_98765", 1, true), nil, "Ciphertext in vault.enc contains ZERO plaintext PAT bytes")
 	assertEq(rawVaultDisk:find("MasterKey#2026!RBLX", 1, true), nil, "vault.enc NEVER stores the Master Vault Key")
 	assertEq(rawSettingsDisk:find("ghp_ultra_secret_pat_v2A_98765", 1, true), nil, "settings.json scrubbed of plaintext PAT")
+	assertEq(rawSettingsDisk:find("pool-first-secret", 1, true), nil, "Vault setup migrates and scrubs pre-existing plaintext provider key pools")
 	assertEq(ghNet.token(), "ghp_ultra_secret_pat_v2A_98765", "github.token() reads decrypted PAT from RAM while unlocked")
 
 	-- Lock Vault -> RAM wiped -> github.token() returns "" -> Wrong key rejected -> Right key unlocks!
@@ -1063,9 +1099,30 @@ check("11. Combined Sprint v2A (v2.1 + v2.2): Movable Mobile Window, Draggable P
 
 	-- Restore valid vault.enc and unlock with exact Master Vault Key!
 	H.sandbox.writefile("VSRBLX/vault.enc", rawVaultDisk)
+	local badImport, badImportErr = vault.importBackup(backupPath, "WrongPassphrase999", true)
+	assertEq(badImport, false, "Vault import authenticates the encrypted backup key before accepting replacement")
+	assertTrue(tostring(badImportErr):find("Incorrect Master Vault Key", 1, true) ~= nil, "Failed backup authentication explains the rejected key")
+	assertEq(H.sandbox.readfile("VSRBLX/vault.enc"), rawVaultDisk, "Failed import restores the previously active vault byte-for-byte")
 	local okRight, uErr = vault.unlock("MasterKey#2026!RBLX")
 	assertTrue(okRight == true, "Exact Master Vault Key unlocked vault.enc: " .. tostring(uErr))
+	local importedOk, importedPath = vault.importBackup(backupPath, "MasterKey#2026!RBLX", true)
+	assertTrue(importedOk and importedPath == backupPath and vault.isUnlocked(), "Correct-key backup import verifies and restores the encrypted vault")
 	assertEq(ghNet.token(), "ghp_ultra_secret_pat_v2A_98765", "Recovered exact GitHub PAT in RAM after valid unlock!")
+	H.click(H.byName("VaultBtn"))
+	assertTrue(H.byName("VaultExportBackupBtn") ~= nil and H.byName("VaultImportBackupBtn") ~= nil, "Unlocked Vault UI exposes encrypted backup export and import controls")
+	H.click(H.byName("VaultExportBackupBtn"))
+	H.byName("PromptField"):FindFirstChild("Field").Text = "backups/ui-vault.json"
+	H.click(H.byName("ConfirmBtn"))
+	assertTrue(H.sandbox.isfile("VSRBLX/backups/ui-vault.json"), "Vault UI exports ciphertext to an explicit user-selected path")
+	H.click(H.byName("VaultBtn"))
+	H.click(H.byName("VaultImportBackupBtn"))
+	H.byName("PromptField"):FindFirstChild("Field").Text = "backups/ui-vault.json"
+	H.click(H.byName("ConfirmBtn"))
+	assertTrue(H.byName("VaultImportModal") ~= nil and H.byName("VaultImportKeyInput") ~= nil, "Vault import requires the backup Master Key")
+	H.byName("VaultImportKeyInput"):FindFirstChild("Field").Text = "MasterKey#2026!RBLX"
+	H.click(H.byName("VaultImportConfirmBtn"))
+	H.click(H.byName("ConfirmPrimaryBtn"))
+	assertTrue(vault.isUnlocked() and ghNet.token() == "ghp_ultra_secret_pat_v2A_98765", "Confirmed UI import authenticates the backup before replacing the active vault")
 
 	-- Extension Hub blocks `vault.*` setting tampering
 	local badVaultPreset = api.scanExtension({
@@ -1147,11 +1204,61 @@ check("12. Combined Sprint v2B — VS Code Integrated AI Editor, Static CDN 10/P
 	H.click(aiBtn)
 	local aiSidebar = H.byName("AIChatSidebar")
 	assertTrue(aiSidebar ~= nil and aiSidebar.Visible == true, "Clicking `✦ AI` opened VS Code Secondary Right-Side AI Sidebar")
+	assertTrue(H.byName("AiQueuePromptBtn") ~= nil, "AI sidebar exposes an explicit Queue action beside Send/Stop")
+	local localPlayerGui = api._env.plr:FindFirstChild("PlayerGui")
+	local liveLabel = H.sandbox.Instance.new("TextLabel")
+	liveLabel.Name = "AiLiveGuiFixture"
+	liveLabel.Text = "before"
+	liveLabel.Parent = localPlayerGui
+	local liveGuiPath = 'game:GetService("Players").LocalPlayer.PlayerGui.AiLiveGuiFixture'
+	local liveGuiTool = api.aiTools.find("live_gui_set_property")
+	assertTrue(liveGuiTool and liveGuiTool.requiresApproval == true and not liveGuiTool.readOnly, "Live GUI property tool is mutation-classified and always approval-gated")
+	local readOnlySchemas = api.aiTools.schemasForMode("read_only")
+	for _, schema in ipairs(readOnlySchemas) do assertTrue(schema.name ~= "live_gui_set_property", "Read Only schema set excludes live GUI mutation") end
+	local outsideGuiEdit = api.aiTools.execute("live_gui_set_property", { path = "Workspace.ArenaMap", property = "Visible", value = "false" })
+	assertEq(outsideGuiEdit.ok, false, "Live GUI mutation refuses targets outside LocalPlayer.PlayerGui")
+	local directGuiEdit = api.aiTools.execute("live_gui_set_property", { path = liveGuiPath, property = "Text", value = "direct test" })
+	assertTrue(directGuiEdit.ok and liveLabel.Text == "direct test", "Whitelisted live GUI tool can update a local PlayerGui TextLabel directly for approval-gate testing: " .. tostring(directGuiEdit.error))
+	liveLabel.Text = "before"
 	local attrLbl = H.byName("AiAttributionLabel")
 	assertTrue(attrLbl ~= nil and attrLbl.Text:find("Project UAI", 1, true) ~= nil, "AI Sidebar explicitly credits Project UAI (MIT © CarlDV / Project-Ptolemy)")
 	assertTrue(H.byName("OpenProjectUaiBtn") ~= nil, "AI sidebar exposes the explicit official Project UAI integration button")
+	api.runCommand("workbench.guiBuilder")
+	assertTrue(H.byName("ScreenGuiBuilderModal") ~= nil and H.byName("GuiBuilderClassBtn") ~= nil, "Constrained ScreenGui builder opens from the command catalog")
+	H.click(H.byName("GuiBuilderClassBtn"))
+	H.click(H.byName("GuiBuilderClassBtn"))
+	H.byName("GuiBuilderName"):FindFirstChild("Field").Text = "PrimaryAction"
+	H.byName("GuiBuilderText"):FindFirstChild("Field").Text = "Play"
+	H.click(H.byName("GuiBuilderAddBtn"))
+	assertTrue(H.byName("GuiBuilderItem_2") ~= nil, "Builder adds a palette-limited TextButton component")
+	H.click(H.byName("GuiBuilderExportBtn"))
+	local guiExport = api.codeStore.active("primary")
+	assertTrue(guiExport and guiExport.content:find("PrimaryAction", 1, true) and guiExport.content:find("TextButton", 1, true), "Builder exports a standalone Luau ScreenGui into an editor tab")
+	assertEq(guiExport.content:find("loadstring", 1, true), nil, "Generated GUI export contains no dynamic code execution")
+	local cleanupCalled = false
+	local completedTaskContext
+	local taskId = api.tasks.start("test-owned-task", function(context)
+		completedTaskContext = context
+		assertTrue(context:own("test connection", function() cleanupCalled = true end), "Named tasks can register owned cleanup callbacks")
+		return "finished"
+	end)
+	assertTrue(taskId ~= nil and cleanupCalled, "Completed named task runs its owned-resource cleanup")
+	assertEq(api.tasks.list(1)[1].status, "completed", "Named task registry reports bounded task status")
+	assertEq(completedTaskContext:own("late", function() end), false, "Finished tasks reject late resource registrations")
+	assertEq(#api.tasks.inspectResources(8), 0, "Finished task cleanup removes owned resources from inspection")
+	api.runCommand("workbench.taskManager")
+	assertTrue(H.byName("TaskManagerModal") ~= nil and H.byName("TaskManagerList") ~= nil, "Named-task manager exposes task and owned-resource inspection")
 	local genv = H.sandbox.getgenv()
 	local originalUai = genv.UAI
+	genv.UAI = nil
+	H.click(H.byName("OpenProjectUaiBtn"))
+	local uaiConsent = H.byName("ConfirmModal")
+	assertTrue(uaiConsent ~= nil and H.byName("ConfirmTitle").Text:find("Open official Project UAI", 1, true) ~= nil,
+		"Loading official UAI requires an explicit consent dialog")
+	assertTrue(H.byName("ConfirmMessage").Text:find("same executor trust boundary", 1, true) ~= nil,
+		"UAI consent explains shared executor-wide trust and updater ownership")
+	H.click(H.byName("ConfirmCancelBtn"))
+	assertEq(genv.UAI, nil, "Declining UAI consent does not fetch or execute its loader")
 	local uaiShowCalls = 0
 	genv.UAI = {
 		alive = true,
@@ -1174,13 +1281,19 @@ check("12. Combined Sprint v2B — VS Code Integrated AI Editor, Static CDN 10/P
 	assertTrue(compatibleUai.compatible and compatibleUai.sdkVersion == "1.1.0", "UAI health adapter recognizes the documented SDK capability contract")
 	local openedUai = api.uaiAdapter.open()
 	assertTrue(openedUai and uaiShowCalls == 1, "UAI integration reuses a compatible live client through its public show method")
+	H.click(H.byName("OpenProjectUaiBtn"))
+	assertTrue(uaiShowCalls == 2, "AI sidebar opens an already-compatible UAI client without downloading/replacing it")
 	genv.UAI.sdk.features.resourceScopes = false
+	H.click(H.byName("OpenProjectUaiBtn"))
+	assertEq(uaiShowCalls, 2, "UAI sidebar refuses an incompatible client without replacing it")
 	assertEq(api.uaiAdapter.inspect().status, "incompatible", "UAI adapter fails safely when a required upstream capability disappears")
 	genv.UAI.sdk.features.resourceScopes = true
 	genv.UAI.show = function() return false, "UAI vault is locked" end
 	local rejectedUaiOpen, uaiOpenReason = api.uaiAdapter.open()
 	assertTrue(not rejectedUaiOpen and tostring(uaiOpenReason):find("vault is locked", 1, true) ~= nil,
 		"UAI adapter surfaces upstream admission failures without bypassing setup or unlock")
+	H.click(H.byName("OpenProjectUaiBtn"))
+	assertEq(H.byName("ConfirmModal"), nil, "Compatible UAI vault/setup rejection is surfaced without an unnecessary loader confirmation")
 	genv.UAI = originalUai
 
 	-- AI can inspect the full selected project tree with bounded/paged source reads.
@@ -1213,6 +1326,16 @@ check("12. Combined Sprint v2B — VS Code Integrated AI Editor, Static CDN 10/P
 	assertTrue(api.aiTools.execute("workspace_list_files", { project = otherProject }).ok
 		and api.aiTools.execute("workspace_search", { project = otherProject, query = "authorized project" }).ok,
 		"Explicitly authorized named projects support complete AI listing and search")
+	H.sandbox.writefile("VSRBLX/workspaces/" .. otherProject .. "/AGENTS.md", "Project-wide rule: use exact APIs and preserve local-only behavior.\n")
+	H.sandbox.writefile("VSRBLX/workspaces/" .. otherProject .. "/src/AGENTS.md", "src rule: keep source reads bounded.\n")
+	local guidance = api.aiTools.execute("workspace_read_guidance", { project = otherProject, path = "src/guidance_fixture.luau" })
+	assertTrue(guidance.ok and #guidance.files == 2 and guidance.files[1].path == "AGENTS.md"
+		and guidance.files[2].path == "src/AGENTS.md" and guidance.totalBytes <= 12288,
+		"Guidance lookup returns ordered, source-attributed root and nearest ancestor instructions within its byte budget")
+	assertTrue(guidance.files[1].content:find("exact APIs", 1, true) and guidance.files[2].content:find("bounded", 1, true),
+		"Guidance excerpts preserve each file's relevant content")
+	assertTrue(not api.aiTools.execute("workspace_read_guidance", { project = otherProject, path = "../outside.luau" }).ok,
+		"Guidance lookup rejects traversal outside the authorized project")
 	local activeThreadForGrant = api.aiAgent.currentThread()
 	api.aiTools.setThread("unrelated-thread-scope")
 	assertTrue(not api.aiTools.execute("workspace_read_file", {
@@ -1320,10 +1443,35 @@ check("12. Combined Sprint v2B — VS Code Integrated AI Editor, Static CDN 10/P
 	assertEq(api.aiProviders.getProvider("kilo").requiresKey, false, "Kilo Code `:free` gateway requires NO API key")
 
 	local kiloNoAuthVerified = false
+	local planContextObserved = false
+	local recipeContextObserved = false
+	local readOnlyGuideChecked = false
 	H.onHttp(function(req, url)
 		if url == "https://api.kilo.ai/api/gateway/chat/completions" then
 			local payload = json.decode(req.Body or "{}") or {}
 			local systemMessage = payload.messages and payload.messages[1] and payload.messages[1].content or ""
+			assertTrue(systemMessage:find("user-maintained goals", 1, true) ~= nil, "AI system prompt treats thread goals as tracked user context, not overriding instructions")
+			assertTrue(systemMessage:find("Available capability sections for this turn", 1, true) ~= nil and systemMessage:find("Project files:", 1, true) ~= nil, "AI adds tool-family guidance derived from the exact offered schemas")
+			if systemMessage:find("Current tool permission mode: read_only", 1, true) then
+				assertEq(systemMessage:find("Project editing:", 1, true), nil, "Read Only prompt omits editing guidance when edit tools are not offered")
+				local guidanceReadOnlyAvailable = false
+				for _, tool in ipairs(payload.tools or {}) do
+					local name = tool["function"] and tool["function"].name or ""
+					assertTrue(name ~= "workspace_edit_file" and name ~= "workspace_write_file", "Read Only schema list excludes project write tools")
+					if name == "workspace_read_guidance" then guidanceReadOnlyAvailable = true end
+				end
+				assertTrue(guidanceReadOnlyAvailable, "Read Only can read bounded project guidance without receiving write capability")
+				readOnlyGuideChecked = true
+			end
+			for _, message in ipairs(payload.messages or {}) do
+				local content = tostring(message.content or "")
+				if content:find("[Current Thread Goals]", 1, true) and content:find("[User-maintained Thread Context Summary]", 1, true) then
+					planContextObserved = true
+				end
+				if content:find("[User-attached saved recipe / note]", 1, true) and content:find("Source: docs/testing.md", 1, true) then
+					recipeContextObserved = true
+				end
+			end
 			assertTrue(systemMessage:find("observable acceptance criteria", 1, true) ~= nil, "AI system prompt guides complex tasks through criteria and staged implementation")			assertTrue(systemMessage:find("complete solution", 1, true) ~= nil, "AI system prompt explicitly rejects incomplete stubs for full implementation requests")			local hdrs = req and (req.Headers or req.headers) or {}
 			assertEq(hdrs["Authorization"], nil, "Anonymous Kilo Code `:free` request sends NO Authorization header when unkeyed")
 			kiloNoAuthVerified = true
@@ -1345,11 +1493,16 @@ check("12. Combined Sprint v2B — VS Code Integrated AI Editor, Static CDN 10/P
 					},
 				}),
 			}
+		elseif url == "https://openrouter.ai/api/v1/models" then
+			return { StatusCode = 200, Body = json.encode({ data = { { id = "vendor/zeta:free" }, { id = "vendor/alpha" }, { id = "bad model id" } } }) }
 		end
 	end)
 
 	local kiloReply = api.aiAgent.send("Generate a freeKilo flag")
 	assertTrue(kiloNoAuthVerified and kiloReply ~= nil and kiloReply.codeBlock:find("freeKilo", 1, true) ~= nil, "Kilo Code `kilo-auto/free` answered over SSE with zero API key!")
+	api.aiAgent.setPermissionMode("read_only")
+	assertTrue(api.aiAgent.send("Read the current context without editing") ~= nil and readOnlyGuideChecked, "Read Only request uses only read-only tools and omits edit-family guidance")
+	api.aiAgent.setPermissionMode("ask_first")
 
 	-- Saved AI conversation management: persistence, search, switching, rename and delete.
 	local firstThread = api.aiAgent.currentThread()
@@ -1359,9 +1512,33 @@ check("12. Combined Sprint v2B — VS Code Integrated AI Editor, Static CDN 10/P
 	assertTrue(scratchThread ~= nil and #api.aiAgent.messages == 0, "Create starts an independent empty conversation")
 	assertTrue(api.aiAgent.renameThread(scratchThread.id, "Renamed planning chat"), "Rename updates a saved conversation title")
 	assertTrue(#api.aiAgent.searchThreads("Renamed planning") == 1, "Search matches renamed chat title")
+	local goalId = api.aiAgent.addGoal("Stabilize touch dialog placement", "Pass landscape keyboard safe-area checks")
+	assertTrue(type(goalId) == "string", "Add a bounded per-thread goal with completion criteria")
+	assertEq(#api.aiAgent.listGoals(), 1, "Goal appears in the active thread plan")
+	assertEq(api.aiAgent.updateGoal(goalId, "blocked"), false, "Blocked goals require a blocker note")
+	assertTrue(api.aiAgent.updateGoal(goalId, "blocked", "Need device screenshot"), "Record a blocker with its explanation")
+	assertEq(api.aiAgent.listGoals()[1].blocker, "Need device screenshot", "Blocker remains visible in goal record")
+	assertTrue(api.aiAgent.updateGoal(goalId, "done"), "Mark goal complete after its criteria are met")
+	assertEq(api.aiAgent.currentThread().completedGoalCount, 1, "Thread summary tracks completed goals")
+	assertTrue(api.aiAgent.setContextSummary("Focus on keyboard-safe touch dialogs; preserve Desktop and Acode modes."), "Set thread-local context summary")
+	local recipeId = api.aiRecipes.create("Touch test checklist", "Verify keyboard-safe dialogs and overlay hit targets.", "docs/testing.md", { "ui", "roblox" })
+	assertTrue(type(recipeId) == "string", "Create a user-owned local recipe with source and tags")
+	assertTrue(#api.aiRecipes.search("overlay hit targets") == 1, "Search local recipes by body content")
+	assertTrue(api.aiRecipes.search("roblox")[1].tags[2] == "roblox", "Recipe search includes user tags")
+	assertEq(api.workspace.exists("ai/recipes/index.json"), false, "Local AI recipes do not appear inside the active project filesystem")
+	local attachedRecipe = api.aiRecipes.get(recipeId)
+	local planReply = api.aiAgent.send("Continue using the recorded thread plan", { recipeContext = attachedRecipe })
+	assertTrue(planReply ~= nil and planContextObserved and recipeContextObserved, "Only the explicitly attached recipe, goals, and summary enter provider context")
+	assertTrue(api.aiRecipes.update(recipeId, { title = "Touch test checklist v2", source = "docs/testing.md" }), "Update a saved recipe without changing its identity")
+	assertTrue(api.aiRecipes.delete(recipeId), "Delete a saved recipe")
 	assertTrue(api.aiAgent.switchThread(firstThread.id), "Switch restores the earlier conversation")
+	assertEq(#api.aiAgent.listGoals(), 0, "Thread goals do not leak into another conversation")
+	assertEq(api.aiAgent.getContextSummary(), "", "Thread context summary does not leak across conversations")
 	assertTrue(#api.aiAgent.messages >= 2 and api.aiAgent.messages[1].role == "user", "Switched transcript retains saved user and assistant messages")
 	assertTrue(api.aiAgent.switchThread(scratchThread.id), "Switch returns to the renamed conversation")
+	assertTrue(api.aiAgent.switchThread(scratchThread.id), "Return to the planned conversation")
+	assertEq(api.aiAgent.listGoals()[1].id, goalId, "Thread switch restores its own saved goals")
+	assertTrue(api.aiAgent.getContextSummary():find("keyboard-safe touch dialogs", 1, true) ~= nil, "Thread switch restores its context summary")
 	assertTrue(api.aiAgent.archiveThread(scratchThread.id), "Archive marks the current conversation and switches to an active chat")
 	local archivedMatches = api.aiAgent.searchThreads("Renamed planning")
 	assertTrue(#archivedMatches == 1 and archivedMatches[1].archived == true, "Archived conversations remain searchable and are labeled")
@@ -1370,6 +1547,8 @@ check("12. Combined Sprint v2B — VS Code Integrated AI Editor, Static CDN 10/P
 	assertTrue(type(exportPath) == "string" and exportPath:find("ai/exports/", 1, true) == 1, "Export writes a local JSON conversation file")
 	local exportData = json.decode(api.fs.read(exportPath) or "{}")
 	assertEq(exportData.title, "Renamed planning chat", "Conversation export contains the renamed thread")
+	assertEq(exportData.goals[1].id, goalId, "Conversation export preserves per-thread goal state")
+	assertTrue(exportData.contextSummary:find("keyboard-safe touch dialogs", 1, true) ~= nil, "Conversation export preserves the thread context summary")
 	assertTrue(api.aiAgent.deleteThread(scratchThread.id), "Delete removes a saved conversation")
 	assertEq(#api.aiAgent.listThreads(), 1, "Delete leaves the retained conversation intact")
 	local newChatButton = H.byName("AiNewChatBtn")
@@ -1380,6 +1559,46 @@ check("12. Combined Sprint v2B — VS Code Integrated AI Editor, Static CDN 10/P
 	assertTrue(api.aiAgent.switchThread(firstThread.id), "Switch back to original conversation after UI create")
 	assertTrue(H.byName("AiThreadBtn").Text:find(firstThread.title, 1, true) ~= nil, "Header title tracks active-conversation changes")
 	assertTrue(api.aiAgent.deleteThread(uiCreatedThread.id), "Clean up UI-created test conversation")
+	H.click(H.byName("AiThreadBtn"))
+	assertTrue(H.byName("DropdownCard") ~= nil, "Saved-chat menu opened to reach thread planning tools")
+	H.click(H.byName("MenuItem_3"))
+	assertTrue(H.byName("AiThreadGoalsModal") ~= nil, "Thread menu opens the goals and context manager")
+	H.click(H.byName("AiGoalAddBtn"))
+	local goalTitleField = H.byName("PromptField"):FindFirstChild("Field")
+	goalTitleField.Text = "UI-managed goal"
+	H.click(H.byName("ConfirmBtn"))
+	local criteriaField = H.byName("PromptField"):FindFirstChild("Field")
+	criteriaField.Text = "Visible in the saved plan"
+	H.click(H.byName("ConfirmBtn"))
+	local uiGoal = api.aiAgent.listGoals()[1]
+	assertTrue(uiGoal ~= nil and uiGoal.text == "UI-managed goal" and uiGoal.criteria == "Visible in the saved plan", "Goal UI stores outcome and completion criteria")
+	H.click(H.byName("AiGoalStatus_" .. uiGoal.id))
+	H.click(H.byName("AiGoalStatus_" .. uiGoal.id))
+	assertEq(api.aiAgent.listGoals()[1].status, "done", "Goal UI advances and persists completion state")
+	H.click(H.byName("AiGoalRemove_" .. uiGoal.id))
+	H.click(H.byName("ConfirmPrimaryBtn"))
+	assertEq(#api.aiAgent.listGoals(), 0, "Confirmed UI removal deletes the goal from the active thread")
+	H.click(H.byName("AiGoalCloseBtn"))
+	H.click(H.byName("AiThreadBtn"))
+	H.click(H.byName("MenuItem_4"))
+	assertTrue(H.byName("AiRecipesModal") ~= nil and H.byName("AiRecipeAddBtn") ~= nil, "Thread menu opens the saved recipe and technical-note manager")
+	H.click(H.byName("AiRecipeAddBtn"))
+	H.byName("AiRecipeTitleField"):FindFirstChild("Field").Text = "UI recipe fixture"
+	H.byName("AiRecipeSourceField"):FindFirstChild("Field").Text = "test/ui"
+	H.byName("AiRecipeTagsField"):FindFirstChild("Field").Text = "ui, regression"
+	H.byName("AiRecipeBodyField"):FindFirstChild("Field").Text = "Use only for the next explicitly requested AI turn."
+	H.click(H.byName("AiRecipeSaveBtn"))
+	local uiRecipe = api.aiRecipes.search("UI recipe fixture")[1]
+	assertTrue(uiRecipe ~= nil and uiRecipe.source == "test/ui", "Recipe editor persists a sourced, tagged note")
+	H.click(H.byName("AiRecipeUseBtn_" .. uiRecipe.id))
+	local queuedPrompt = H.byName("AiPromptInput"):FindFirstChild("Field")
+	assertTrue(H.byName("AiRecipesModal") == nil and queuedPrompt ~= nil and queuedPrompt.PlaceholderText:find("UI recipe fixture", 1, true) ~= nil,
+		"Use next queues an explicit recipe attachment without sending it automatically; modal=" .. tostring(H.byName("AiRecipesModal")) .. ", placeholder=" .. tostring(queuedPrompt and queuedPrompt.PlaceholderText))
+	H.click(H.byName("AiThreadBtn"))
+	H.click(H.byName("MenuItem_4"))
+	H.click(H.byName("AiRecipeClearQueuedBtn"))
+	assertEq(H.byName("AiPromptInput"):FindFirstChild("Field").PlaceholderText:find("Recipe attached", 1, true), nil, "Queued recipe can be cleared before submission")
+	assertTrue(api.aiRecipes.delete(uiRecipe.id), "Remove UI-created recipe test fixture")
 	local persistedRaw = api.fs.read("ai/threads/index.json")
 	assertEq(api.aiAgent.historySaveError, nil, "Saved conversation index has no persistence error")
 	local persistedThreads = json.decode(persistedRaw or "{}")
@@ -1389,6 +1608,64 @@ check("12. Combined Sprint v2B — VS Code Integrated AI Editor, Static CDN 10/P
 	local syncedFreeModels = api.aiProviders.refreshKiloFreeModels()
 	assertTrue(type(syncedFreeModels) == "table" and #syncedFreeModels == 2, "Live Kilo `:free` model sync kept 2 free models and filtered out paid model")
 	assertEq(syncedFreeModels[2], "x-ai/grok-code-fast-1:free", "Live Kilo model sync discovered `x-ai/grok-code-fast-1:free`")
+	local openRouterModels = api.aiProviders.refreshOpenRouterModels()
+	assertTrue(type(openRouterModels) == "table" and #openRouterModels == 2 and openRouterModels[1] == "vendor/alpha", "Public OpenRouter discovery sorts and bounds valid catalog model IDs without an API key")
+	local rateLimitRequests = 0
+	local firstPoolKeySeen
+	local secondPoolKeySeen
+	local migratedPoolStatus = api.aiProviders.apiKeyPoolStatus("custom")
+	assertTrue(migratedPoolStatus.enabled and migratedPoolStatus.count == 2, "Legacy key pools migrate into the unlocked Master Vault and remain usable")
+	local prePoolCfg = H.sandbox.readfile("VSRBLX/settings.json") or ""
+	assertEq(prePoolCfg:find("pool-first-secret", 1, true), nil, "Vault migration scrubs plaintext provider key-pool values from settings")
+	assertTrue(api.aiProviders.setApiKeyPool("custom", { "pool-first-secret", "pool-second-secret" }, true), "Enable an explicit two-key custom provider pool")
+	api.config.set("ai.customEndpoint", "https://rate-limit.fixture/v1/chat/completions", { quiet = true })
+	H.onHttp(function(req, url)
+		if url == "https://rate-limit.fixture/v1/chat/completions" then
+			rateLimitRequests = rateLimitRequests + 1
+			if rateLimitRequests == 1 then
+				firstPoolKeySeen = req.Headers and req.Headers.Authorization
+				return { StatusCode = 429, Body = '{"error":"slow down"}', Headers = { ["Retry-After"] = "120" } }
+			end
+			secondPoolKeySeen = req.Headers and req.Headers.Authorization
+			return { StatusCode = 200, Body = 'data: {"choices":[{"delta":{"content":"pool rotation verified"},"finish_reason":"stop"}]}\\n\\ndata: [DONE]\\n\\n' }
+		end
+	end)
+	local limitedReply, limitedErr = api.aiProviders.complete({
+		providerId = "custom", model = "rate-limit-fixture", messages = { { role = "user", content = "rate-limit fixture" } },
+	})
+	assertEq(limitedReply, nil, "Provider rate-limit response does not masquerade as a successful completion")
+	assertTrue(tostring(limitedErr):find("Retry after 120 seconds", 1, true) ~= nil, "429 feedback reports server Retry-After guidance")
+	assertEq(firstPoolKeySeen, "Bearer pool-first-secret", "Enabled provider key pool uses only the current key for this request")
+	local poolStatus = api.aiProviders.apiKeyPoolStatus("custom")
+	assertTrue(poolStatus.enabled and poolStatus.count == 2 and poolStatus.current == 2, "429 rotates the selected key for the next user-initiated request without exposing key values")
+	local cooldown = api.aiProviders.rateLimitStatus("custom")
+	assertTrue(cooldown.limited and cooldown.retryIn > 0, "Rate-limit cooldown is surfaced to callers")
+	local _, blockedErr = api.aiProviders.complete({
+		providerId = "custom", model = "rate-limit-fixture", messages = { { role = "user", content = "second fixture" } },
+	})
+	assertEq(rateLimitRequests, 1, "Cooldown prevents sending another request before Retry-After elapses")
+	assertTrue(tostring(blockedErr):find("no automatic retry was sent", 1, true) ~= nil, "Cooldown explains no hidden retry was attempted")
+	H.advance(121)
+	local poolReply, poolReplyErr = api.aiProviders.complete({ providerId = "custom", model = "rate-limit-fixture", messages = { { role = "user", content = "after cooldown" } } })
+	assertTrue(poolReply ~= nil and secondPoolKeySeen == "Bearer pool-second-secret", "Next explicit request after cooldown uses rotated key without automatic retry: " .. tostring(poolReplyErr) .. " / " .. tostring(secondPoolKeySeen))
+
+	assertTrue(api.aiProviders.setApiKey("openai", "checkpoint-test-key"), "Set a test provider key for checkpoint resumption")
+	local checkpointCalls = 0
+	H.onHttp(function(_req, url)
+		if url == "https://api.openai.com/v1/chat/completions" and checkpointCalls < 2 then
+			checkpointCalls = checkpointCalls + 1
+			if checkpointCalls == 1 then api.aiAgent.cancel() end
+			return { StatusCode = 200, Body = 'data: {"choices":[{"delta":{"content":"Resumed response"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n' }
+		end
+	end)
+	local interrupted = api.aiAgent.send("Persist this staged request", { providerId = "openai", model = "gpt-4o" })
+	assertEq(interrupted, nil, "Cancellation during a provider call stops before interpreting its late response")
+	assertTrue(api.aiAgent.hasCheckpoint() and not api.aiAgent.busy, "Interrupted staged turn persists a resumable checkpoint and releases the busy lock")
+	api.aiAgent.loadHistory()
+	assertTrue(api.aiAgent.hasCheckpoint(), "Saved provider messages survive reloading local conversation storage")
+	local resumed = api.aiAgent.resumeCheckpoint()
+	assertTrue(resumed ~= nil and resumed.text:find("Resumed response", 1, true) and not api.aiAgent.hasCheckpoint(), "Explicit resume continues the saved provider conversation and clears its checkpoint on completion")
+	assertEq(checkpointCalls, 2, "Resume sends one new provider request, only after explicit user invocation")
 
 	-- Inline `Ctrl+I` Floating Bar with Built-In Offline Smart Luau Mode (`local_smart`)
 	api.writeFile("src/inline_target.luau", "local speed = 16\n")
@@ -1419,12 +1696,25 @@ check("12. Combined Sprint v2B — VS Code Integrated AI Editor, Static CDN 10/P
 	api.aiProviders.setActiveProvider("openai")
 
 	local sseTurn = 0
+	local liveMutationFixture = false
 	H.onHttp(function(_req, url)
 		if url == RAW_URL then
 			return { StatusCode = 200, Body = bundleSource }
 		elseif url:find("api%.openai%.com/v1/chat/completions") then
 			sseTurn = sseTurn + 1
 			if sseTurn == 1 then
+				if liveMutationFixture then
+					local event = {
+						choices = { {
+							delta = { tool_calls = { {
+								index = 0, id = "live_gui_call", type = "function",
+								["function"] = { name = "live_gui_set_property", arguments = json.encode({ path = liveGuiPath, property = "Text", value = "approved local edit" }) },
+							} } },
+						finish_reason = "tool_calls",
+					} },
+					}
+					return { StatusCode = 200, Body = table.concat({ "data: " .. json.encode(event), "data: [DONE]", "" }, "\n") }
+				end
 				-- Streamed SSE tool_call delta requesting `workspace_edit_file`
 				local sseBody = table.concat({
 					'data: {"choices":[{"delta":{"reasoning_content":"Inspecting DAMAGE constant..."}}]}\n\n',
@@ -1451,17 +1741,41 @@ check("12. Combined Sprint v2B — VS Code Integrated AI Editor, Static CDN 10/P
 	-- 2) `ask_first` pauses on `workspace_edit_file` until explicitly approved!
 	sseTurn = 0
 	local askApproved = false
+	local queuedCancelVerified = false
 	local finalMsg = api.aiAgent.send("Bump DAMAGE to 25", {
 		permissionMode = "ask_first",
 		onApprove = function(toolName, _parsedArgs)
 			assertEq(toolName, "workspace_edit_file", "`ask_first` surfaced exact tool name for approval")
 			assertEq(api.readFile("src/agent_edit.luau"), "local DAMAGE = 10\nreturn DAMAGE\n", "File untouched prior to user approval")
+			local queuedId = api.aiAgent.queuePrompt("queued then cancelled", {})
+			assertTrue(queuedId ~= nil and #api.aiAgent.queuedRequests() == 1, "Busy agent accepts a bounded explicit queued request")
+			queuedCancelVerified = api.aiAgent.cancelQueued(queuedId) and #api.aiAgent.queuedRequests() == 0
 			askApproved = true
 			return true
 		end,
 	})
 	assertTrue(finalMsg ~= nil and askApproved, "`ask_first` gated and resumed after user approval")
+	assertTrue(queuedCancelVerified, "A queued AI request can be cancelled before the current turn finishes")
 	assertEq(api.readFile("src/agent_edit.luau"), "local DAMAGE = 25\nreturn DAMAGE\n", "Surgical `workspace_edit_file` updated DAMAGE = 25 after approval")
+	liveMutationFixture = true
+	sseTurn = 0
+	local liveApprovalSeen = false
+	local liveTurn = api.aiAgent.send("Update my local PlayerGui label", {
+		permissionMode = "auto",
+		onApprove = function(toolName, args)
+			liveApprovalSeen = toolName == "live_gui_set_property" and args.path == liveGuiPath and args.property == "Text"
+			return liveApprovalSeen
+		end,
+	})
+	liveMutationFixture = false
+	assertTrue(liveApprovalSeen and liveTurn ~= nil and liveLabel.Text == "approved local edit", "Even Auto Edit requires explicit approval for scoped local PlayerGui mutations: approved=" .. tostring(liveApprovalSeen) .. ", reply=" .. tostring(liveTurn and liveTurn.text) .. ", value=" .. tostring(liveLabel.Text))
+	liveLabel.Text = "before denial"
+	liveMutationFixture = true
+	sseTurn = 0
+	api.aiAgent.send("Try another local PlayerGui update", { permissionMode = "auto", onApprove = function() return false end })
+	liveMutationFixture = false
+	assertEq(liveLabel.Text, "before denial", "Declining the mandatory live GUI consent leaves the client instance unchanged")
+	liveLabel:Destroy()
 	assertTrue(finalMsg.text:find("25", 1, true) ~= nil, "Final SSE assistant response assembled after tool loop")
 
 	-- (D) Cooperative Infinite-Loop Protection in `run_luau_bounded` + Non-Executing `check_luau_syntax`
@@ -1540,6 +1854,15 @@ check("12. Combined Sprint v2B — VS Code Integrated AI Editor, Static CDN 10/P
 	H.click(loadMoreBtn)
 	assertEq(#api.extensionHub.remoteCatalog, 12, "Clicking `[⬇ Load 10 More]` appended Page 2 (`12` total verified extensions)")
 	assertEq(api.extensionHub.hasMorePages, false, "`hasMorePages == false` on final page")
+	local detailsBtn = H.byName("ExtInspectBtn_cyberpunk-neon-theme")
+	assertTrue(detailsBtn ~= nil, "Marketplace cards expose the full extension Details action")
+	H.click(detailsBtn)
+	assertTrue(H.byName("ExtDetailsTitle") ~= nil and H.byName("ExtDetailsInstallBtn") ~= nil and H.byName("ExtDiscussionCopyBtn") ~= nil,
+		"Extension details show README/source, compatibility, template permissions, provenance, install, and discussion actions")
+	H.click(H.byName("ExtDetailsTabBtn"))
+	local detailsTab = api.codeStore.active("primary")
+	assertTrue(detailsTab and detailsTab.langId == "markdown" and detailsTab.title:find("Details.md", 1, true),
+		"Extension details can be opened as a named Markdown editor tab")
 
 	-- GitHub Sub-Issues Automatic Newest-SemVer Resolver (Blocks Cross-Author Spoof & Tainted Sub-Issues!)
 	local mkIssue = function(num, login, ver, extraSummary)
@@ -1711,6 +2034,129 @@ check("13. Re-execution Toggle, Locked-CoreGui PlayerGui Fallback & Dev Fallback
 	local devApi, dErr = HDev.boot("init.lua")
 	assertTrue(devApi ~= nil, "Unbundled init.lua dev loader works: " .. tostring(dErr))
 	devApi.destroy()
+end)
+
+check("14. Touch Desktop Responsive Matrix: orientations, keyboard, drawer, AI overlay, panel and split", function()
+	local HM = mockEnv.new({
+		width = 1366,
+		height = 768,
+		touch = true,
+		context = { skipFirstBootPrompts = true },
+	})
+	local matrixApi, bootErr = HM.boot("dist/vsrblx.lua")
+	assertTrue(matrixApi ~= nil, "Booted touch-responsive matrix fixture: " .. tostring(bootErr))
+	matrixApi.setMobileMode(false, { silent = true })
+	local responsive = matrixApi._env.require("ui/responsive")
+	local commands = matrixApi._env.require("runtime/command_catalog")
+	local viewports = {
+		{ 320, 568, "small phone portrait" },
+		{ 360, 640, "phone portrait" },
+		{ 844, 390, "phone landscape" },
+		{ 390, 844, "tall phone portrait" },
+		{ 768, 1024, "tablet portrait" },
+		{ 1366, 768, "desktop landscape" },
+	}
+
+	for _, viewport in ipairs(viewports) do
+		local w, h, label = viewport[1], viewport[2], viewport[3]
+		HM.setViewport(w, h)
+		local compact = w < 860 or h < 540
+		assertEq(matrixApi.isMobileMode(), false, label .. " keeps selected Desktop Mode")
+		local win = HM.byName("VSCodeWindow")
+		local rect = responsive.usableRect(6)
+		local pos, size = win.Position, win.Size
+		assertTrue(pos.X.Offset >= rect.x and pos.Y.Offset >= rect.y, label .. " window stays inside safe-area origin")
+		assertTrue(pos.X.Offset + size.X.Offset <= rect.x + rect.width + 1, label .. " window stays inside safe-area right edge")
+		assertTrue(pos.Y.Offset + size.Y.Offset <= rect.y + rect.height + 1, label .. " window stays above safe-area bottom")
+		assertTrue(HM.byName("MainEditorAndPanelStack").AbsoluteSize.X > 0, label .. " editor lane stays positive")
+		matrixApi.app.window.toggleMaximise()
+		local maximisedRect = responsive.usableRect(0)
+		pos, size = win.Position, win.Size
+		assertTrue(pos.X.Offset >= maximisedRect.x and pos.Y.Offset >= maximisedRect.y, label .. " maximised window respects safe-area origin")
+		assertTrue(pos.X.Offset + size.X.Offset <= maximisedRect.x + maximisedRect.width + 1, label .. " maximised window respects safe-area right edge")
+		assertTrue(pos.Y.Offset + size.Y.Offset <= maximisedRect.y + maximisedRect.height + 1, label .. " maximised window respects safe-area bottom")
+		matrixApi.app.window.toggleMaximise()
+
+		local keyboardHeight = math.min(190, math.floor(h * 0.33))
+		responsive.setVirtualKeyboard(true, keyboardHeight)
+		rect = responsive.usableRect(6)
+		pos, size = win.Position, win.Size
+		assertTrue(size.Y.Offset <= rect.height, label .. " window height fits above the on-screen keyboard")
+		assertTrue(pos.Y.Offset + size.Y.Offset <= rect.y + rect.height + 1, label .. " window bottom remains keyboard-safe")
+		local overlay = matrixApi._env.require("ui/overlay")
+		overlay.prompt({ title = "Keyboard-safe prompt", width = 420, height = 146 })
+		local prompt = HM.byName("PromptModal")
+		local promptPos, promptSize = prompt.AbsolutePosition, prompt.AbsoluteSize
+		assertTrue(promptPos.X >= 0 and promptPos.Y >= 0, label .. " prompt begins within viewport")
+		assertTrue(promptPos.X + promptSize.X <= w + 1, label .. " prompt fits viewport width")
+		assertTrue(promptPos.Y + promptSize.Y <= rect.y + rect.height + 1, string.format("%s prompt keyboard-safe bounds: prompt y=%.1f h=%.1f bottom=%.1f safeBottom=%.1f", label, promptPos.Y, promptSize.Y, promptPos.Y + promptSize.Y, rect.y + rect.height))
+		overlay.closeModal()
+		local dialog = overlay.openModal("MatrixModal", 480, 320)
+		local dialogPos, dialogSize = dialog.AbsolutePosition, dialog.AbsoluteSize
+		assertTrue(dialogPos.X >= rect.x and dialogPos.Y >= rect.y, label .. " dialog begins inside safe viewport")
+		assertTrue(dialogPos.X + dialogSize.X <= rect.x + rect.width + 1, label .. " dialog fits safe viewport width")
+		assertTrue(dialogPos.Y + dialogSize.Y <= rect.y + rect.height + 1, label .. " dialog fits above keyboard-safe bottom")
+		overlay.closeModal()
+		local manyItems = {}
+		for i = 1, 12 do manyItems[i] = { label = "Matrix action " .. i } end
+		overlay.dropdown(w - 4, h - 4, manyItems, 220)
+		local menu = HM.byName("DropdownCard")
+		local menuPos, menuSize = menu.AbsolutePosition, menu.AbsoluteSize
+		assertTrue(menuPos.X >= rect.x and menuPos.Y >= rect.y, label .. " dropdown starts inside safe viewport")
+		assertTrue(menuPos.X + menuSize.X <= rect.x + rect.width + 1, label .. " dropdown stays inside safe right edge")
+		assertTrue(menuPos.Y + menuSize.Y <= rect.y + rect.height + 1, label .. " dropdown stays above the keyboard-safe bottom")
+		overlay.closeMenu()
+		responsive.setVirtualKeyboard(false)
+		matrixApi.app.window.minimise()
+		local pill = HM.byName("MinimizedPill")
+		local pillPos, pillSize = pill.AbsolutePosition, pill.AbsoluteSize
+		assertEq(HM.byName("VSCodeWindow").Visible, false, label .. " minimize hides workbench window")
+		assertTrue(pill.Visible and pillPos.X >= 0 and pillPos.Y >= 0, label .. " minimized launcher remains visible")
+		assertTrue(pillPos.X + pillSize.X <= w + 1 and pillPos.Y + pillSize.Y <= h + 1, label .. " minimized launcher stays inside viewport")
+		matrixApi.app.window.restore()
+
+		if compact then
+			assertEq(HM.byName("ActivityBar").Visible, false, label .. " collapses the width-consuming Activity Bar")
+			assertEq(HM.byName("MobileDrawerBtn").Visible, true, label .. " exposes workspace navigation")
+			assertEq(HM.byName("TabBar_primary").Size.Y.Offset, 38, label .. " keeps touch-sized Desktop tabs")
+			HM.click(HM.byName("MobileDrawerBtn"))
+			assertEq(HM.byName("PrimarySideBar").Visible, true, label .. " opens the overlay drawer")
+			HM.click(HM.byName("MobileDrawerBackdrop"))
+			assertEq(HM.byName("PrimarySideBar").Visible, false, label .. " dismisses the overlay drawer")
+		end
+
+		HM.click(HM.byName("AiChatBtn"))
+		assertTrue(HM.byName("AIChatSidebar").Visible, label .. " opens AI sidebar")
+		assertTrue(HM.byName("MainEditorAndPanelStack").AbsoluteSize.X > 0, label .. " retains editor space with AI open")
+		if compact then
+			assertEq(HM.byName("MainEditorAndPanelStack").Size.X.Scale, 1, label .. " uses overlay AI rather than a squeezed second column")
+		end
+		HM.click(HM.byName("AiChatBtn"))
+
+		local panelOffOk = commands.run("workbench.togglePanel")
+		local panelOnOk = commands.run("workbench.togglePanel")
+		local panel = HM.byName("BottomPanelContainer")
+		local body = HM.byName("WorkbenchBody")
+		assertTrue(panelOffOk and panelOnOk and panel.Visible, label .. " bottom panel toggles back on")
+		assertTrue(panel.AbsoluteSize.Y <= body.AbsoluteSize.Y * (compact and 0.30 or 0.44) + 1, label .. " bottom panel respects its responsive height budget")
+		local codeStore = matrixApi._env.require("runtime/code_store")
+		codeStore.toggleSplit()
+		assertTrue(HM.byName("MainEditorAndPanelStack").AbsoluteSize.X > 0, label .. " split state keeps editor geometry valid")
+		assertEq(HM.byName("SecondaryEditorPane").Visible, not compact, label .. " split pane is suppressed only on compact touch layouts")
+		codeStore.toggleSplit()
+
+		matrixApi.app.window.setPlayWhileCoding(true)
+		local dock = HM.byName("VSCodeWindow")
+		local dockPos, dockSize = dock.Position, dock.Size
+		rect = responsive.usableRect(6)
+		assertTrue(dockPos.X.Offset + dockSize.X.Offset <= rect.x + rect.width + 1, label .. " Play-While-Coding dock stays inside safe right edge")
+		if compact then
+			assertTrue(dockPos.X.Offset >= rect.x + 64, label .. " compact coding dock preserves a visible gameplay lane")
+			assertTrue(dockSize.X.Offset >= math.min(220, rect.width), label .. " compact dock retains a minimally useful editor width")
+		end
+		matrixApi.app.window.setPlayWhileCoding(false)
+	end
+	matrixApi.destroy()
 end)
 
 io.write(string.format("\nTest Summary: %d passed, %d failed\n", passed, failed))

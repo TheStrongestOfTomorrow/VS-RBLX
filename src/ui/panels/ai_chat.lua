@@ -10,18 +10,21 @@ return function(env)
 	local overlay = env.require("ui/overlay")
 	local config = env.require("runtime/config")
 	local codeStore = env.require("runtime/code_store")
+	local codeDiff = env.require("runtime/code_diff")
 	local clipboard = env.require("runtime/clipboard")
 	local cryptoVault = env.require("runtime/crypto_vault")
 	local commands = env.require("runtime/command_catalog")
 	local providers = env.require("ai/providers")
+	local util = env.require("runtime/util")
 	local agentLoop = env.require("ai/agent_loop")
+	local aiRecipes = env.require("ai/recipes")
 	local uaiAdapter = env.require("ai/uai_adapter")
 
 	local M = {}
 
 	local function openApiKeyModal(onSaved)
 		local p = providers.getProvider()
-		local card = overlay.openModal("AiProviderKeyModal", 440, 228)
+		local card = overlay.openModal("AiProviderKeyModal", 440, 288)
 		P.pad(card, 12, 14, 12, 14)
 
 		P.label(card, {
@@ -105,6 +108,17 @@ return function(env)
 			zIndex = 232,
 		})
 
+		local pool = providers.apiKeyPoolStatus(p.id)
+		P.label(card, { size = UDim2.new(1, 0, 0, 16), pos = UDim2.fromOffset(0, 178), text = "Optional explicit key pool (up to 5); keys stay masked and rotate only after rate limits.", textSize = 9, color = theme.color.muted, truncate = true, zIndex = 233 })
+		P.button(card, { name = "AiKeyPoolManageBtn", size = UDim2.fromOffset(174, 24), pos = UDim2.fromOffset(0, 198), bg = theme.color.inputBg, text = pool.enabled and ("Manage pool · " .. tostring(pool.count) .. " keys") or "Set provider key pool…", textSize = 9, radius = 3, zIndex = 233, onClick = function()
+			overlay.prompt({ title = "Provider key pool", placeholder = "key-one, key-two (max 5)", onConfirm = function(value)
+				local keys = {}; for item in tostring(value or ""):gmatch("[^,]+") do keys[#keys + 1] = util.trim(item) end
+				local ok, err = providers.setApiKeyPool(p.id, keys, true)
+				if ok then overlay.toast("Provider key pool enabled; configured secrets stay hidden", "good", 3) else overlay.toast(tostring(err), "warn", 3) end
+			end })
+		end })
+		P.button(card, { name = "AiKeyPoolDisableBtn", size = UDim2.fromOffset(92, 24), pos = UDim2.fromOffset(180, 198), bg = theme.color.sideBar, text = "Disable pool", textSize = 9, radius = 3, zIndex = 233, onClick = function() providers.setApiKeyPoolEnabled(false); overlay.toast("Provider key pool disabled", "info", 2) end })
+
 		local btnRow = P.frame(card, {
 			size = UDim2.new(1, 0, 0, 28),
 			pos = UDim2.new(0, 0, 1, -28),
@@ -165,6 +179,8 @@ return function(env)
 		local attachFile = true
 		local attachProblems = false
 		local attachRemotes = false
+		local promptBox = nil
+		local pendingRecipeContext = nil
 
 		local root = P.frame(parent, {
 			name = "AIChatSidebar",
@@ -235,6 +251,512 @@ return function(env)
 			overlay.dropdown(x, y, items, 250)
 		end
 
+		local function openGoalManager()
+			local card = overlay.openModal("AiThreadGoalsModal", 440, 420)
+			P.pad(card, 10, 12, 10, 12)
+			P.label(card, {
+				name = "AiGoalsTitle",
+				size = UDim2.new(1, 0, 0, 20),
+				text = "THREAD GOALS & CONTEXT",
+				bold = true,
+				textSize = 12,
+				color = theme.color.tabActiveText,
+				zIndex = 232,
+			})
+			P.label(card, {
+				size = UDim2.new(1, 0, 0, 18),
+				pos = UDim2.fromOffset(0, 22),
+				text = "Saved only in this chat; included as planning context.",
+				textSize = 10,
+				color = theme.color.muted,
+				truncate = true,
+				zIndex = 232,
+			})
+			local goalScroll = P.scroll(card, {
+				name = "AiGoalsScroll",
+				size = UDim2.new(1, 0, 1, -112),
+				pos = UDim2.fromOffset(0, 44),
+				bg = theme.color.editor,
+				barThickness = 4,
+				zIndex = 232,
+			})
+			P.pad(goalScroll, 4, 4, 4, 4)
+			P.list(goalScroll, Enum.FillDirection.Vertical, 5)
+
+			local function renderGoals()
+				goalScroll:ClearAllChildren()
+				P.pad(goalScroll, 4, 4, 4, 4)
+				P.list(goalScroll, Enum.FillDirection.Vertical, 5)
+				local goals = agentLoop.listGoals()
+				if #goals == 0 then
+					P.label(goalScroll, {
+						size = UDim2.new(1, 0, 0, 36),
+						text = "No goals yet. Add a goal with a concrete completion check.",
+						textSize = 10,
+						color = theme.color.muted,
+						wrap = true,
+						zIndex = 233,
+					})
+				end
+				for index, goal in ipairs(goals) do
+					local row = P.frame(goalScroll, {
+						name = "AiGoal_" .. goal.id,
+					size = UDim2.new(1, 0, 0, 74),
+						bg = theme.color.inputBg,
+					radius = 4,
+						order = index,
+						zIndex = 233,
+					})
+					P.label(row, {
+						size = UDim2.new(1, -8, 0, 18),
+						pos = UDim2.fromOffset(4, 2),
+						text = "[" .. goal.status .. "] " .. goal.text,
+						textSize = 10,
+						color = goal.status == "blocked" and theme.color.bad or theme.color.tabActiveText,
+						truncate = true,
+						zIndex = 234,
+					})
+					P.label(row, {
+						size = UDim2.new(1, -8, 0, 14),
+						pos = UDim2.fromOffset(4, 20),
+						text = goal.status == "blocked" and ("Blocker: " .. goal.blocker) or (goal.criteria ~= "" and ("Done when: " .. goal.criteria) or "No completion criteria set"),
+						textSize = 9,
+						color = theme.color.muted,
+						truncate = true,
+						zIndex = 234,
+					})
+					local stateOrder = { todo = "in_progress", in_progress = "done", done = "todo", blocked = "in_progress" }
+					P.button(row, {
+						name = "AiGoalStatus_" .. goal.id,
+						size = UDim2.fromOffset(88, 26),
+						pos = UDim2.fromOffset(4, 44),
+						bg = theme.color.sideBar,
+						text = goal.status == "done" and "Reopen" or "Next status",
+						textSize = 9,
+						radius = 3,
+						zIndex = 235,
+						onClick = function()
+							local ok, err = agentLoop.updateGoal(goal.id, stateOrder[goal.status])
+							if not ok then overlay.toast(tostring(err), "warn", 2) end
+							renderGoals()
+						end,
+					})
+					P.button(row, {
+						name = "AiGoalBlock_" .. goal.id,
+						size = UDim2.fromOffset(68, 26),
+						pos = UDim2.fromOffset(96, 44),
+						bg = theme.color.sideBar,
+						text = goal.status == "blocked" and "Unblock" or "Block…",
+						textSize = 9,
+						radius = 3,
+						zIndex = 235,
+						onClick = function()
+							if goal.status == "blocked" then
+								agentLoop.updateGoal(goal.id, "in_progress")
+								renderGoals()
+								return
+							end
+							overlay.prompt({
+								title = "What is blocking this goal?",
+								placeholder = "Describe the blocker",
+								onConfirm = function(note)
+									local ok, err = agentLoop.updateGoal(goal.id, "blocked", note)
+									if not ok then overlay.toast(tostring(err), "warn", 2) end
+									openGoalManager()
+								end,
+							})
+						end,
+					})
+					P.button(row, {
+						name = "AiGoalRemove_" .. goal.id,
+						size = UDim2.fromOffset(58, 26),
+						pos = UDim2.fromOffset(168, 44),
+						bg = theme.color.sideBar,
+						text = "Remove",
+						textSize = 9,
+						radius = 3,
+						zIndex = 235,
+						onClick = function()
+							overlay.confirm({
+								title = "Remove this goal?",
+								message = goal.text,
+								primaryText = "Remove",
+								onPrimary = function()
+									agentLoop.removeGoal(goal.id)
+									openGoalManager()
+								end,
+							})
+						end,
+					})
+				end
+			end
+			renderGoals()
+
+			local actions = P.frame(card, {
+				size = UDim2.new(1, 0, 0, 30),
+				pos = UDim2.new(0, 0, 1, -30),
+				zIndex = 235,
+			})
+			P.button(actions, {
+				name = "AiGoalAddBtn",
+				size = UDim2.fromOffset(86, 28),
+				bg = theme.color.accent,
+				text = "+ Goal",
+				textSize = 10,
+				radius = 3,
+				zIndex = 236,
+				onClick = function()
+					overlay.prompt({
+						title = "Add a thread goal",
+						placeholder = "Outcome to achieve",
+						onConfirm = function(text)
+							overlay.prompt({
+								title = "Completion criteria (optional)",
+								placeholder = "How will you verify it is done?",
+								onConfirm = function(criteria)
+									local id, err = agentLoop.addGoal(text, criteria)
+									if not id then overlay.toast(tostring(err), "warn", 2) end
+									openGoalManager()
+								end,
+							})
+						end,
+					})
+				end,
+			})
+			P.button(actions, {
+				name = "AiGoalSummaryBtn",
+				size = UDim2.fromOffset(118, 28),
+				pos = UDim2.fromOffset(90, 0),
+				bg = theme.color.sideBar,
+				text = "Context note…",
+				textSize = 10,
+				radius = 3,
+				zIndex = 236,
+				onClick = function()
+					overlay.prompt({
+						title = "Set thread context note",
+						default = agentLoop.getContextSummary(),
+						placeholder = "Concise context to keep across this chat",
+						onConfirm = function(value)
+							local ok, err = agentLoop.setContextSummary(value)
+							if not ok then overlay.toast(tostring(err), "warn", 2) end
+							openGoalManager()
+						end,
+					})
+				end,
+			})
+			P.button(actions, {
+				name = "AiGoalCloseBtn",
+				size = UDim2.fromOffset(54, 28),
+				pos = UDim2.new(1, -54, 0, 0),
+				bg = theme.color.sideBar,
+				text = "Close",
+				textSize = 10,
+				radius = 3,
+				zIndex = 236,
+				onClick = function() overlay.closeModal() end,
+			})
+		end
+
+		local function updateRecipePlaceholder()
+			if not promptBox then return end
+			promptBox.PlaceholderText = pendingRecipeContext
+				and ("Recipe attached for next request: " .. pendingRecipeContext.title)
+				or "Ask AI to write, refactor, or inspect Roblox... (Ctrl+I for inline edit)"
+		end
+
+		local openRecipeManager
+		local function editRecipe(recipe)
+			local card = overlay.openModal("AiRecipeEditorModal", 460, 370)
+			P.pad(card, 10, 12, 10, 12)
+			P.label(card, {
+				name = "AiRecipeEditorTitle",
+				size = UDim2.new(1, 0, 0, 20),
+				text = recipe and "EDIT LOCAL RECIPE / NOTE" or "NEW LOCAL RECIPE / NOTE",
+				bold = true,
+				textSize = 12,
+				color = theme.color.tabActiveText,
+				zIndex = 232,
+			})
+			local _, titleBox = P.input(card, {
+				name = "AiRecipeTitleField",
+				size = UDim2.new(1, 0, 0, 28),
+				pos = UDim2.fromOffset(0, 26),
+				value = recipe and recipe.title or "",
+				placeholder = "Title",
+				textSize = 11,
+				zIndex = 232,
+			})
+			local _, sourceBox = P.input(card, {
+				name = "AiRecipeSourceField",
+				size = UDim2.new(1, 0, 0, 26),
+				pos = UDim2.fromOffset(0, 58),
+				value = recipe and recipe.source or "",
+				placeholder = "Source / provenance (optional)",
+				textSize = 10,
+				zIndex = 232,
+			})
+			local tagsText = recipe and table.concat(recipe.tags or {}, ", ") or ""
+			local _, tagsBox = P.input(card, {
+				name = "AiRecipeTagsField",
+				size = UDim2.new(1, 0, 0, 26),
+				pos = UDim2.fromOffset(0, 88),
+				value = tagsText,
+				placeholder = "Tags separated by commas",
+				textSize = 10,
+				zIndex = 232,
+			})
+			local _, bodyBox = P.input(card, {
+				name = "AiRecipeBodyField",
+				size = UDim2.new(1, 0, 1, -166),
+				pos = UDim2.fromOffset(0, 118),
+				value = recipe and recipe.body or "",
+				placeholder = "Recipe or technical note (max 5,000 bytes)",
+				multiLine = true,
+				textSize = 10,
+				zIndex = 232,
+			})
+			local actions = P.frame(card, {
+				size = UDim2.new(1, 0, 0, 30),
+				pos = UDim2.new(0, 0, 1, -30),
+				zIndex = 233,
+			})
+			P.button(actions, {
+				name = "AiRecipeSaveBtn",
+				size = UDim2.fromOffset(76, 28),
+				bg = theme.color.accent,
+				text = "Save",
+				textSize = 10,
+				radius = 3,
+				zIndex = 234,
+				onClick = function()
+					local tags = {}
+					for tag in tostring(tagsBox.Text or ""):gmatch("[^,]+") do tags[#tags + 1] = util.trim(tag) end
+					local ok, err
+					if recipe then
+						ok, err = aiRecipes.update(recipe.id, {
+							title = titleBox.Text,
+							body = bodyBox.Text,
+							source = sourceBox.Text,
+							tags = tags,
+						})
+					else
+						local id, createErr = aiRecipes.create(titleBox.Text, bodyBox.Text, sourceBox.Text, tags)
+						ok, err = id ~= nil, createErr
+					end
+					if not ok then overlay.toast(tostring(err), "warn", 3) return end
+					openRecipeManager()
+				end,
+			})
+			P.button(actions, {
+				name = "AiRecipeCancelBtn",
+				size = UDim2.fromOffset(74, 28),
+				pos = UDim2.new(1, -74, 0, 0),
+				bg = theme.color.sideBar,
+				text = "Cancel",
+				textSize = 10,
+				radius = 3,
+				zIndex = 234,
+				onClick = function() openRecipeManager() end,
+			})
+		end
+
+		openRecipeManager = function(query)
+			local recipes, listErr = aiRecipes.search(query or "")
+			if not recipes then
+				overlay.toast(tostring(listErr), "warn", 4)
+				return
+			end
+			local card = overlay.openModal("AiRecipesModal", 460, 420)
+			P.pad(card, 10, 12, 10, 12)
+			P.label(card, {
+				name = "AiRecipesTitle",
+				size = UDim2.new(1, 0, 0, 20),
+				text = "LOCAL RECIPES & TECHNICAL NOTES",
+				bold = true,
+				textSize = 12,
+				color = theme.color.tabActiveText,
+				zIndex = 232,
+			})
+			local storage = aiRecipes.storageInfo()
+			P.label(card, {
+				size = UDim2.new(1, 0, 0, 18),
+				pos = UDim2.fromOffset(0, 22),
+				text = storage.encrypted and "🔒 Encrypted in Master Vault" or "Local executor storage · unencrypted",
+				textSize = 10,
+				color = storage.encrypted and theme.color.good or theme.color.warn,
+				truncate = true,
+				zIndex = 232,
+			})
+			local searchBtn = P.button(card, {
+				name = "AiRecipeSearchBtn",
+				size = UDim2.new(1, 0, 0, 24),
+				pos = UDim2.fromOffset(0, 42),
+				bg = theme.color.inputBg,
+				text = query and ("Search: " .. query) or "Search titles, content, source & tags...",
+				textSize = 10,
+				alignX = Enum.TextXAlignment.Left,
+				radius = 3,
+				zIndex = 233,
+				onClick = function()
+					overlay.prompt({
+						title = "Search Local AI Recipes",
+						default = query or "",
+						placeholder = "Search title, note, source or tag",
+						onConfirm = function(value) openRecipeManager(value) end,
+					})
+				end,
+			})
+			searchBtn.BackgroundTransparency = 0
+			local list = P.scroll(card, {
+				name = "AiRecipesScroll",
+				size = UDim2.new(1, 0, 1, -116),
+				pos = UDim2.fromOffset(0, 72),
+				bg = theme.color.editor,
+				barThickness = 4,
+				zIndex = 232,
+			})
+			P.pad(list, 4, 4, 4, 4)
+			P.list(list, Enum.FillDirection.Vertical, 5)
+			if #recipes == 0 then
+				P.label(list, {
+					size = UDim2.new(1, 0, 0, 38),
+					text = query and "No matching saved recipe." or "No saved recipes yet. Add notes you want available across AI threads.",
+					wrap = true,
+					textSize = 10,
+					color = theme.color.muted,
+					zIndex = 233,
+				})
+			end
+			for index, recipe in ipairs(recipes) do
+				local row = P.frame(list, {
+					name = "AiRecipe_" .. recipe.id,
+					size = UDim2.new(1, 0, 0, 82),
+					bg = theme.color.inputBg,
+					radius = 4,
+					order = index,
+					zIndex = 233,
+				})
+				P.label(row, {
+					size = UDim2.new(1, -8, 0, 18),
+					pos = UDim2.fromOffset(4, 2),
+					text = recipe.title,
+					textSize = 10,
+					bold = true,
+					color = theme.color.tabActiveText,
+					truncate = true,
+					zIndex = 234,
+				})
+				P.label(row, {
+					size = UDim2.new(1, -8, 0, 14),
+					pos = UDim2.fromOffset(4, 20),
+					text = "Source: " .. (recipe.source ~= "" and recipe.source or "user-authored") .. (#recipe.tags > 0 and (" · " .. table.concat(recipe.tags, ", ")) or ""),
+					textSize = 9,
+					color = theme.color.muted,
+					truncate = true,
+					zIndex = 234,
+				})
+				local attachText = pendingRecipeContext and pendingRecipeContext.id == recipe.id and "Queued" or "Use next"
+				P.button(row, {
+					name = "AiRecipeUseBtn_" .. recipe.id,
+					size = UDim2.fromOffset(78, 26),
+					pos = UDim2.fromOffset(4, 48),
+					bg = theme.color.accent,
+					text = attachText,
+					textSize = 9,
+					radius = 3,
+					zIndex = 235,
+					onClick = function()
+						pendingRecipeContext = {
+							id = recipe.id,
+						title = recipe.title,
+						source = recipe.source,
+							body = recipe.body,
+						}
+						updateRecipePlaceholder()
+						overlay.closeModal()
+						overlay.toast("Recipe will be attached to your next AI request: " .. recipe.title, "info", 3)
+					end,
+				})
+				P.button(row, {
+					name = "AiRecipeEditBtn_" .. recipe.id,
+					size = UDim2.fromOffset(56, 26),
+					pos = UDim2.fromOffset(86, 48),
+					bg = theme.color.sideBar,
+					text = "Edit",
+					textSize = 9,
+					radius = 3,
+					zIndex = 235,
+					onClick = function() editRecipe(recipe) end,
+				})
+				P.button(row, {
+					name = "AiRecipeDeleteBtn_" .. recipe.id,
+					size = UDim2.fromOffset(62, 26),
+					pos = UDim2.fromOffset(146, 48),
+					bg = theme.color.sideBar,
+					text = "Delete",
+					textSize = 9,
+					radius = 3,
+					zIndex = 235,
+					onClick = function()
+						overlay.confirm({
+							title = "Delete saved recipe?",
+							message = recipe.title,
+							primaryText = "Delete",
+							onPrimary = function()
+								local ok, err = aiRecipes.delete(recipe.id)
+								if not ok then overlay.toast(tostring(err), "warn", 3) end
+								openRecipeManager(query)
+							end,
+						})
+					end,
+				})
+			end
+			local actions = P.frame(card, {
+				size = UDim2.new(1, 0, 0, 30),
+				pos = UDim2.new(0, 0, 1, -30),
+				zIndex = 234,
+			})
+			P.button(actions, {
+				name = "AiRecipeAddBtn",
+				size = UDim2.fromOffset(84, 28),
+				bg = theme.color.accent,
+				text = "+ Recipe",
+				textSize = 10,
+				radius = 3,
+				zIndex = 235,
+				onClick = function() editRecipe(nil) end,
+			})
+			if pendingRecipeContext then
+				P.button(actions, {
+					name = "AiRecipeClearQueuedBtn",
+					size = UDim2.fromOffset(94, 28),
+					pos = UDim2.fromOffset(88, 0),
+					bg = theme.color.sideBar,
+					text = "Clear queued",
+					textSize = 9,
+					radius = 3,
+					zIndex = 235,
+					onClick = function()
+						pendingRecipeContext = nil
+						updateRecipePlaceholder()
+						openRecipeManager(query)
+					end,
+				})
+			end
+			P.button(actions, {
+				name = "AiRecipeCloseBtn",
+				size = UDim2.fromOffset(54, 28),
+				pos = UDim2.new(1, -54, 0, 0),
+				bg = theme.color.sideBar,
+				text = "Close",
+				textSize = 10,
+				radius = 3,
+				zIndex = 235,
+				onClick = function() overlay.closeModal() end,
+			})
+		end
+
 		local function openThreadMenu()
 			local pos = threadBtn.AbsolutePosition
 			local menuItems = {}
@@ -251,6 +773,37 @@ return function(env)
 				}
 			end
 			menuItems[#menuItems + 1] = { separator = true }
+			menuItems[#menuItems + 1] = {
+				label = "Manage thread goals & context...",
+				shortcut = tostring((agentLoop.currentThread() and agentLoop.currentThread().goalCount) or 0) .. " goals",
+				onClick = openGoalManager,
+			}
+			menuItems[#menuItems + 1] = {
+				label = "Saved recipes & notes...",
+				onClick = function() openRecipeManager() end,
+			}
+			for _, queued in ipairs(agentLoop.queuedRequests()) do
+				local queuedId = queued.id
+				menuItems[#menuItems + 1] = { label = "Cancel queued: " .. queued.prompt:sub(1, 48), onClick = function() agentLoop.cancelQueued(queuedId); overlay.toast("Queued AI request cancelled", "info", 2) end }
+			end
+			if agentLoop.hasCheckpoint() then
+				menuItems[#menuItems + 1] = {
+					label = "Resume saved AI checkpoint…",
+					onClick = function()
+						task.spawn(function()
+							local reply, err = agentLoop.resumeCheckpoint()
+							if not reply and err then overlay.toast(tostring(err), "warn", 3) end
+						end)
+					end,
+				}
+				menuItems[#menuItems + 1] = {
+					label = "Discard saved AI checkpoint",
+					onClick = function()
+						local ok, err = agentLoop.clearCheckpoint()
+						if not ok then overlay.toast(tostring(err), "warn", 2) end
+					end,
+				}
+			end
 			menuItems[#menuItems + 1] = {
 				label = "Search saved chats...",
 				onClick = function()
@@ -424,6 +977,15 @@ return function(env)
 				end,
 			}
 			items[#items + 1] = {
+				label = "↻ Discover OpenRouter models (public catalog)",
+				shortcut = "No Key",
+				onClick = function()
+					local list, countOrErr = providers.refreshOpenRouterModels()
+					if list then providers.setProvider("openrouter", list[1]); refreshProviderLabel(); overlay.toast("Discovered " .. tostring(countOrErr) .. " OpenRouter models", "good", 2.5)
+					else overlay.toast(tostring(countOrErr), "warn", 3) end
+				end,
+			}
+			items[#items + 1] = {
 				label = "🔑 Configure API Key / Custom Endpoint...",
 				onClick = function() openApiKeyModal(refreshProviderLabel) end,
 			}
@@ -513,11 +1075,12 @@ return function(env)
 			zIndex = 22,
 		})
 
-		local inputWrap, promptBox = P.input(footer, {
+		local inputWrap
+		inputWrap, promptBox = P.input(footer, {
 			name = "AiPromptInput",
 			size = UDim2.new(1, 0, 0, 44),
 			pos = UDim2.fromOffset(0, 0),
-			multiline = true,
+			multiLine = true,
 			placeholder = "Ask AI to write, refactor, or inspect Roblox... (Ctrl+I for inline edit)",
 			zIndex = 23,
 		})
@@ -547,6 +1110,17 @@ return function(env)
 		})
 		permChip.BackgroundTransparency = 0
 
+		local queueBtn = P.button(footer, {
+			name = "AiQueuePromptBtn",
+			size = UDim2.fromOffset(50, 22),
+			pos = UDim2.new(1, -126, 0, 48),
+			bg = theme.color.inputBg,
+			hoverBg = theme.color.hover,
+			text = "Queue",
+			textSize = 9,
+			radius = 4,
+			zIndex = 23,
+		})
 		local sendBtn = P.button(footer, {
 			name = "AiSendBtn",
 			size = UDim2.fromOffset(72, 22),
@@ -623,9 +1197,53 @@ return function(env)
 
 		local function previewCodeDiff(code)
 			local doc = codeStore.active("primary")
-			local before = doc and doc.content or ""
-			local name = doc and (doc.path or doc.title) or "AI_Proposal.luau"
-			codeStore.openDiff(name, before, code)
+			if not doc then doc = codeStore.newUntitled("", "luau") end
+			local name = doc.path or doc.title or "AI_Proposal.luau"
+			local working = tostring(doc.content or "")
+			local proposal = tostring(code or "")
+			local card = overlay.openModal("AiHunkPreviewModal", 500, 440)
+			P.pad(card, 10, 12, 10, 12)
+			P.label(card, { name = "AiHunkPreviewTitle", size = UDim2.new(1, -28, 0, 20), text = "REVIEW AI PROPOSAL HUNKS · " .. tostring(name), bold = true, textSize = 10, color = theme.color.tabActiveText, truncate = true, zIndex = 232 })
+			P.button(card, { size = UDim2.fromOffset(24, 22), pos = UDim2.new(1, -24, 0, 0), text = "✕", zIndex = 232, onClick = function() overlay.closeModal() end })
+			P.label(card, { size = UDim2.new(1, 0, 0, 20), pos = UDim2.fromOffset(0, 22), text = "Apply each change independently; file edits require this explicit action.", textSize = 9, color = theme.color.muted, truncate = true, zIndex = 232 })
+			local list = P.scroll(card, { name = "AiHunkPreviewList", size = UDim2.new(1, 0, 1, -104), pos = UDim2.fromOffset(0, 46), bg = theme.color.editor, barThickness = 4, zIndex = 232 })
+			P.pad(list, 4, 4, 4, 4)
+			P.list(list, Enum.FillDirection.Vertical, 5)
+			local renderHunks
+			renderHunks = function()
+				list:ClearAllChildren(); P.pad(list, 4, 4, 4, 4); P.list(list, Enum.FillDirection.Vertical, 5)
+				local hunks = codeDiff.hunks(working, proposal)
+				if #hunks == 0 then
+					P.label(list, { name = "AiHunksComplete", size = UDim2.new(1, 0, 0, 36), text = "All proposal hunks are already applied.", textSize = 10, color = theme.color.good, zIndex = 233 })
+					return
+				end
+				for index, hunk in ipairs(hunks) do
+					local row = P.frame(list, { name = "AiProposalHunk_" .. index, size = UDim2.new(1, 0, 0, 72), bg = theme.color.inputBg, radius = 4, order = index, zIndex = 233 })
+					local beforeText = #hunk.oldLines > 0 and ("− " .. table.concat(hunk.oldLines, "\n− ")) or "(insertion)"
+					local afterText = #hunk.newLines > 0 and ("+ " .. table.concat(hunk.newLines, "\n+ ")) or "(deletion)"
+					P.label(row, { size = UDim2.new(1, -82, 0, 30), pos = UDim2.fromOffset(5, 2), text = beforeText .. "\n" .. afterText, textSize = 9, color = theme.color.sideBarText, wrap = true, truncate = true, zIndex = 234 })
+					P.button(row, { name = "AiApplyHunkBtn_" .. index, size = UDim2.fromOffset(72, 26), pos = UDim2.new(1, -76, 0.5, -13), bg = theme.color.accent, text = "Apply hunk", textSize = 9, radius = 3, zIndex = 235, onClick = function()
+						local live = codeStore.byId[doc.id]
+						if not live or live.content ~= working then overlay.toast("Target changed since preview; reopen the diff before applying.", "warn", 3); return end
+						local currentHunks = codeDiff.hunks(working, proposal)
+						local updated, err = codeDiff.applyHunk(working, currentHunks[index])
+						if not updated then overlay.toast(tostring(err), "warn", 3); return end
+						working = updated
+						codeStore.updateContent(doc.id, updated)
+						renderHunks()
+						overlay.toast("Applied proposal hunk " .. tostring(index), "good", 2)
+					end })
+				end
+			end
+			renderHunks()
+			local actions = P.frame(card, { size = UDim2.new(1, 0, 0, 28), pos = UDim2.new(0, 0, 1, -28), zIndex = 234 })
+			P.button(actions, { name = "AiApplyAllHunksBtn", size = UDim2.fromOffset(90, 26), bg = theme.color.accent, text = "Apply all", textSize = 9, radius = 3, zIndex = 235, onClick = function()
+				local live = codeStore.byId[doc.id]
+				if not live or live.content ~= working then overlay.toast("Target changed since preview; reopen the diff before applying.", "warn", 3); return end
+				codeStore.updateContent(doc.id, proposal); working = proposal; renderHunks(); overlay.toast("Applied complete AI proposal", "good", 2)
+			end })
+			P.button(actions, { name = "AiOpenFullDiffBtn", size = UDim2.fromOffset(94, 26), pos = UDim2.fromOffset(96, 0), bg = theme.color.sideBar, text = "Full diff tab", textSize = 9, radius = 3, zIndex = 235, onClick = function() codeStore.openDiff(name, working, proposal) end })
+			P.button(actions, { name = "AiHunkPreviewCloseBtn", size = UDim2.fromOffset(54, 26), pos = UDim2.new(1, -54, 0, 0), bg = theme.color.sideBar, text = "Close", textSize = 9, radius = 3, zIndex = 235, onClick = function() overlay.closeModal() end })
 		end
 
 		local function renderMessages()
@@ -876,23 +1494,26 @@ return function(env)
 			end
 		end
 
+		local function requestOptions()
+			local attachedRecipe = pendingRecipeContext
+			pendingRecipeContext = nil
+			updateRecipePlaceholder()
+			return { attachActiveFile = attachFile, attachProblems = attachProblems, attachRemotes = attachRemotes, recipeContext = attachedRecipe }
+		end
 		local function submitPrompt()
-			if agentLoop.busy then
-				agentLoop.cancel()
-				return
-			end
+			if agentLoop.busy then agentLoop.cancel(); return end
 			local txt = promptBox.Text
 			if txt == nil or txt:match("^%s*$") then return end
 			promptBox.Text = ""
-			task.spawn(function()
-				agentLoop.send(txt, {
-					attachActiveFile = attachFile,
-					attachProblems = attachProblems,
-					attachRemotes = attachRemotes,
-				})
-			end)
+			local opts = requestOptions()
+			task.spawn(function() agentLoop.send(txt, opts) end)
 		end
-
+		queueBtn.MouseButton1Click:Connect(function()
+			local txt = promptBox.Text
+			if txt == nil or txt:match("^%s*$") then overlay.toast("Enter a prompt to queue", "warn", 2); return end
+			local id, err = agentLoop.queuePrompt(txt, requestOptions())
+			if not id then overlay.toast(tostring(err), "warn", 2) else promptBox.Text = ""; overlay.toast("Queued AI request " .. id, "good", 2) end
+		end)
 		sendBtn.MouseButton1Click:Connect(submitPrompt)
 		agentLoop.changed:connect(function(reason)
 			if reason == "thread" or reason == "user" then refreshThreadLabel() end

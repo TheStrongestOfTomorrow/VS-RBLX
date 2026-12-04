@@ -8,6 +8,7 @@ return function(env)
 	local config = env.require("runtime/config")
 	local catalog = env.require("runtime/settings_catalog")
 	local commands = env.require("runtime/command_catalog")
+	local portableBundle = env.require("runtime/portable_bundle")
 
 	local M = {}
 
@@ -69,10 +70,44 @@ return function(env)
 			end,
 		})
 
+		P.button(root, {
+			name = "PortableBundleBtn",
+			size = UDim2.new(1, 0, 0, 24),
+			pos = UDim2.fromOffset(0, 28),
+			bg = theme.color.inputBg,
+			text = "⇅ Export / Import Portable Settings & Extensions",
+			textSize = 10,
+			radius = 3,
+			zIndex = 23,
+			onClick = function()
+				overlay.prompt({ title = "Portable Bundle File", default = "backups/vsrblx-portable.json", placeholder = "backups/name.json", onConfirm = function(path)
+					local preview, err = portableBundle.previewFile(path)
+					if not preview then
+						local ok, exportPath, bytes = portableBundle.export(path)
+						if ok then overlay.toast("Exported non-secret portable bundle: " .. exportPath .. " (" .. tostring(bytes) .. " bytes)", "good", 4)
+						else overlay.toast(tostring(err or exportPath), "warn", 4) end
+						return
+					end
+					local conflictCount = #preview.settingConflicts
+					local title = string.format("Import %d setting group(s), %d new extension(s)?", (function() local n = 0 for _ in pairs(preview.settings) do n = n + 1 end return n end)(), #preview.extensions)
+					local message = string.format("Source: %s · %d settings conflicts · %d existing extensions skipped · %d rejected extension(s). Secrets and Vault controls are excluded.", path, conflictCount, #preview.existingExtensions, #preview.rejectedExtensions)
+					local function apply(overwrite)
+						local applied, result = portableBundle.apply(preview, { confirm = true, overwriteSettings = overwrite, installExtensions = true })
+						if applied then overlay.toast("Imported settings and " .. tostring(#result.installedExtensions) .. " verified extension(s)", "good", 4)
+						else overlay.toast(tostring(result), "warn", 4) end
+					end
+					overlay.confirm({ title = title, message = message, primaryText = "Import reviewed bundle", onPrimary = function()
+						if conflictCount > 0 then overlay.confirm({ title = "Overwrite conflicting settings?", message = table.concat(preview.settingConflicts, ", "), primaryText = "Overwrite conflicts", onPrimary = function() apply(true) end })
+						else apply(false) end
+					end })
+				end })
+			end,
+		})
+
 		local _, filterBox = P.input(root, {
 			name = "SettingsFilterInput",
 			size = UDim2.new(1, 0, 0, 26),
-			pos = UDim2.fromOffset(0, 28),
+			pos = UDim2.fromOffset(0, 56),
 			placeholder = "Search settings (theme, font, git, roblox, keymap)...",
 			zIndex = 22,
 		})
@@ -81,7 +116,7 @@ return function(env)
 		local catScroll = P.scroll(root, {
 			name = "SettingsCategoryBar",
 			size = UDim2.new(1, 0, 0, 24),
-			pos = UDim2.fromOffset(0, 58),
+			pos = UDim2.fromOffset(0, 86),
 			canvasX = true,
 			zIndex = 22,
 		})
@@ -92,8 +127,8 @@ return function(env)
 
 		local scroll = P.scroll(root, {
 			name = "SettingsScroll",
-			size = UDim2.new(1, 0, 1, -88),
-			pos = UDim2.fromOffset(0, 86),
+			size = UDim2.new(1, 0, 1, -116),
+			pos = UDim2.fromOffset(0, 114),
 			zIndex = 22,
 		})
 		P.list(scroll, Enum.FillDirection.Vertical, 6)

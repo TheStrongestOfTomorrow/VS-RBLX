@@ -25,6 +25,23 @@ return function(env)
 		end
 	end
 
+	local function localPlayerGui()
+		local player = env.plr
+		if not player then return nil end
+		local gui
+		pcall(function() gui = player:FindFirstChildOfClass("PlayerGui") end)
+		if not gui then pcall(function() gui = player:FindFirstChild("PlayerGui") end) end
+		return gui
+	end
+
+	local function authorizedGuiTarget(inst)
+		local gui = localPlayerGui()
+		if not gui or not inst then return false end
+		if inst == gui then return true end
+		local ok, yes = pcall(function() return inst:IsDescendantOf(gui) end)
+		return ok and yes == true
+	end
+
 	local function projectAccess(projectName)
 		local name = util.trim(tostring(projectName or workspaceFs.activeName or "default"))
 		if name == "" then name = workspaceFs.activeName or "default" end
@@ -245,6 +262,66 @@ return function(env)
 					nextOffset = nextOffset < #content and nextOffset or nil,
 					content = chunk,
 				}
+			end,
+		},
+		{
+			name = "workspace_read_guidance",
+			readOnly = true,
+			description = "Read concise AGENTS.md guidance applicable to a target path in the authorized project. Returns root and ancestor guidance only, bounded to 12 KiB total.",
+			parameters = {
+				type = "object",
+				properties = {
+					path = { type = "string", description = "Target project-relative file or directory path whose ancestor AGENTS.md files should apply" },
+					project = { type = "string", description = "Optional named project; requires authorization for non-active projects" },
+				},
+			},
+			run = function(args)
+				local project, accessErr = projectAccess(args.project)
+				if not project then return { ok = false, error = accessErr } end
+				local rawPath = util.trim(tostring(args.path or "")):gsub("\\", "/")
+				if #rawPath > 1024 then return { ok = false, error = "Guidance target path exceeds 1024 bytes" } end
+				if rawPath:sub(1, 1) == "/" or rawPath:match("^[A-Za-z]:") then
+					return { ok = false, error = "Guidance target must be a relative project path" }
+				end
+				local segments = {}
+				for segment in rawPath:gmatch("[^/]+") do
+					if segment == ".." then return { ok = false, error = "Guidance target cannot traverse outside the project" } end
+					if segment ~= "." then segments[#segments + 1] = segment end
+				end
+				local dirs = { "" }
+				local lastDir = #segments
+				if lastDir > 0 and not rawPath:match("/$") and not rawPath:match("/%.?$" ) then lastDir = lastDir - 1 end
+				local current = {}
+				for i = 1, lastDir do
+					current[#current + 1] = segments[i]
+					dirs[#dirs + 1] = table.concat(current, "/")
+				end
+				if #dirs > 8 then
+					local bounded = { dirs[1] }
+					for i = #dirs - 6, #dirs do bounded[#bounded + 1] = dirs[i] end
+					dirs = bounded
+				end
+				local candidates = {}
+				for _, dir in ipairs(dirs) do
+					candidates[#candidates + 1] = (dir ~= "" and (dir .. "/") or "") .. "AGENTS.md"
+				end
+				local results, totalBytes = {}, 0
+				for _, candidate in ipairs(candidates) do
+					if #results >= 8 or totalBytes >= 12288 then break end
+					local body
+					if project == workspaceFs.activeName then body = workspaceFs.readFile(candidate)
+					else body = workspaceFs.readProjectFile(project, candidate) end
+					if type(body) == "string" and body ~= "" then
+						if not util.validUtf8(body) then return { ok = false, error = "Guidance file is not valid UTF-8 text: " .. candidate } end
+						local remaining = 12288 - totalBytes
+						local limit = math.min(4096, remaining)
+						local content = body:sub(1, limit)
+						while #content > 0 and not util.validUtf8(content) do content = content:sub(1, -2) end
+						results[#results + 1] = { path = candidate, content = content, totalBytes = #body, truncated = #content < #body }
+						totalBytes = totalBytes + #content
+					end
+				end
+				return { ok = true, workspace = project, target = table.concat(segments, "/"), totalBytes = totalBytes, files = results }
 			end,
 		},
 		{
@@ -536,6 +613,43 @@ return function(env)
 					truncated = originalBytes > #source,
 					source = source,
 				}
+			end,
+		},
+		{
+			name = "live_gui_set_property",
+			readOnly = false,
+			requiresApproval = true,
+			description = "Propose one local-only GUI property change inside the current LocalPlayer.PlayerGui. This always requires explicit in-UI approval, including Auto Edit; it cannot target Workspace, scripts, remotes, or arbitrary instance properties.",
+			parameters = {
+				type = "object",
+				properties = {
+					path = { type = "string", description = "Exact DataModel path to a GuiObject under LocalPlayer.PlayerGui" },
+					property = { type = "string", description = "Whitelisted GUI property: Visible, BackgroundTransparency, BackgroundColor3, Rotation, ZIndex, Text, TextSize, or TextColor3" },
+					value = { type = "string", description = "New scalar/string value; colors use #RRGGBB" },
+				},
+				required = { "path", "property", "value" },
+			},
+			run = function(args)
+				local path = util.trim(tostring(args.path or ""))
+				local property = util.trim(tostring(args.property or ""))
+				local value = tostring(args.value or "")
+				if #path == 0 or #path > 300 or #value > 512 then return { ok = false, error = "Path or value is empty/over the safety bound" } end
+				local inst, resolveErr = robloxExplorer.resolvePath(path)
+				if not inst then return { ok = false, error = tostring(resolveErr or "GUI target not found") } end
+				if not authorizedGuiTarget(inst) then return { ok = false, error = "Live edits are restricted to descendants of the current LocalPlayer.PlayerGui" } end
+				local isGui = false
+				pcall(function() isGui = inst:IsA("GuiObject") end)
+				if not isGui then return { ok = false, error = "Target must be a Roblox GuiObject" } end
+				local allowed = { Visible = true, BackgroundTransparency = true, BackgroundColor3 = true, Rotation = true, ZIndex = true }
+				local textClass = false
+				pcall(function() textClass = inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox") end)
+				if textClass then allowed.Text = true; allowed.TextSize = true; allowed.TextColor3 = true end
+				if not allowed[property] then return { ok = false, error = "Property is not allowed for this GUI class" } end
+				local oldValue = ""
+				pcall(function() oldValue = tostring(inst[property]) end)
+				local ok, result = robloxExplorer.setPropertyLive(inst, property, value)
+				if not ok then return { ok = false, error = tostring(result) } end
+				return { ok = true, scope = "local PlayerGui only", path = robloxExplorer.luauPathOf(inst), property = property, previous = oldValue, value = tostring(result) }
 			end,
 		},
 		{
