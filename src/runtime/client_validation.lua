@@ -156,6 +156,9 @@ return function(env)
 	local states = {}
 	local audit = nil
 	local smoke = nil
+	-- The device/viewport the review was performed on, so an exported report
+	-- records which client session produced the results.
+	local context = nil
 
 	local function nowStamp()
 		return os and os.time and os.time() or 0
@@ -291,6 +294,24 @@ return function(env)
 		}
 	end
 
+	-- Records the viewport, input type and layout mode of the current client
+	-- session. It is descriptive only: it never changes a checklist status.
+	function M.setContext(info)
+		if type(info) ~= "table" then return false end
+		local viewport = tostring(info.viewport or "")
+		local touch = info.touch == true
+		local mode = tostring(info.mode or "desktop")
+		if viewport == "" and mode == "" then return false end
+		context = { viewport = viewport, touch = touch, mode = mode, savedAt = nowStamp() }
+		M.save()
+		M.changed:fire(nil)
+		return true
+	end
+
+	function M.context()
+		return context
+	end
+
 	-- The most recent in-client tap-target audit (if any) travels with the report.
 	function M.setAudit(report)
 		audit = report
@@ -325,6 +346,7 @@ return function(env)
 			items = M.items(),
 			audit = audit,
 			smoke = smoke,
+			context = context,
 		}
 	end
 
@@ -352,9 +374,17 @@ return function(env)
 				lines[#lines + 1] = string.format("  - [%s] %s - %s", entry.ok and "ok" or "FAIL", tostring(entry.label), tostring(entry.detail))
 			end
 		end
+		if report.context then
+			lines[#lines + 1] = string.format("Client session: viewport %s, input %s, layout %s",
+				tostring(report.context.viewport or "unknown"),
+				report.context.touch and "touch" or "mouse",
+				tostring(report.context.mode or "unknown"))
+			lines[#lines + 1] = ""
+		end
 		if report.audit then
-			lines[#lines + 1] = string.format("Tap-target audit: %d finding(s) over %d checked node(s)%s",
+			lines[#lines + 1] = string.format("Tap-target audit: %d finding(s) over %d checked node(s) - %d blocking, %d advisory%s",
 				#(report.audit.findings or {}), report.audit.checked or 0,
+				tonumber(report.audit.blocking) or 0, tonumber(report.audit.advisory) or 0,
 				report.audit.truncated and " (truncated)" or "")
 			for _, finding in ipairs(report.audit.findings or {}) do
 				lines[#lines + 1] = string.format("  - [%s] %s (%s)", tostring(finding.kind), tostring(finding.path), tostring(finding.detail))
@@ -369,6 +399,7 @@ return function(env)
 			states = states,
 			audit = audit,
 			smoke = smoke,
+			context = context,
 			savedAt = nowStamp(),
 		}
 		local encoded = util.jsonEncode(payload)

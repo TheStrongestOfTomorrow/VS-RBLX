@@ -762,6 +762,7 @@ return function(env)
 						overlay = overlay,
 						uaiAdapter = env.require("ai/uai_adapter"),
 						hitAudit = env.require("runtime/hit_audit"),
+						checklist = env.require("runtime/client_validation"),
 					},
 				})
 			end, { "workbench.validation" })

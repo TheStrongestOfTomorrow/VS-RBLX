@@ -41,6 +41,12 @@ return function(env)
 
 		local responsive = ctx.responsive
 		local vp = responsive and responsive.usableRect(6) or { x = 0, y = 0, width = 0, height = 0 }
+		local viewport = responsive and responsive.viewport or nil
+		local touchDevice = false
+		if responsive then
+			local okTouch, result = pcall(function() return responsive.isTouchDevice() end)
+			if okTouch then touchDevice = result == true end
+		end
 
 		-- 1. The workbench window is on screen and inside the usable viewport.
 		local window = find(ctx.root, "VSCodeWindow")
@@ -153,6 +159,13 @@ return function(env)
 					local vp = ctx.responsive.viewport
 					if (vp.X < 860) or (vp.Y < 540) then floor = 24 end
 				end
+			end
+			if ctx.checklist and type(ctx.checklist.setContext) == "function" and viewport then
+				safeCall(ctx.checklist.setContext, {
+					viewport = string.format("%dx%d", math.floor(viewport.X), math.floor(viewport.Y)),
+					touch = touchDevice,
+					mode = floor > 0 and "compact-touch" or "desktop",
+				})
 			end
 			local ok, report = safeCall(ctx.hitAudit.audit, ctx.root, { label = "VS-RBLX workbench", minFloor = floor })
 			local findings = ok and type(report) == "table" and #(report.findings or {}) or 0

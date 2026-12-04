@@ -2323,6 +2323,15 @@ check("15. Client Validation Kit: checklist model, persistence, tap-target audit
 	checklist.setAudit(probeReport)
 	assertTrue(checklist.audit() ~= nil, "Checklist keeps the most recent audit")
 	assertTrue(checklist.exportText():find("Tap-target audit", 1, true) ~= nil, "Export includes the audit summary")
+	assertTrue(checklist.exportText():find("blocking", 1, true) ~= nil, "Export includes the audit severity counts")
+
+	-- The report records which client session produced it.
+	assertTrue(checklist.setContext({ viewport = "390x844", touch = true, mode = "compact-touch" }),
+		"Checklist records the client session context")
+	local sessionContext = checklist.context()
+	assertTrue(type(sessionContext) == "table" and sessionContext.viewport == "390x844" and sessionContext.touch == true,
+		"Session context keeps the viewport and the input type")
+	assertTrue(checklist.exportText():find("Client session:", 1, true) ~= nil, "Export includes the client session context")
 
 	-- The validation modal opens in-app and records a status through the UI.
 	local commands = validationApi._env.require("runtime/command_catalog")
@@ -2338,6 +2347,7 @@ check("15. Client Validation Kit: checklist model, persistence, tap-target audit
 	assertEq(checklist.status("ui.phone-portrait"), "pass", "UI status button records the result")
 	HV.click(HV.byName("ValidationRunAuditBtn"))
 	assertTrue(HV.byName("ValidationAuditSummary").Text:find("node", 1, true) ~= nil, "Audit action summarises the measured workbench")
+	assertTrue(checklist.context() ~= nil and checklist.context().viewport ~= "", "The in-client audit records the viewport it ran on")
 
 	-- The status bar keeps the remaining client gates visible.
 	local badge = HV.byName("ClientChecksBadge")

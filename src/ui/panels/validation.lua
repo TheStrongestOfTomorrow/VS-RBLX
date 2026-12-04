@@ -232,6 +232,14 @@ return function(env)
 					local vp = responsive.viewport
 					if (vp.X < 860) or (vp.Y < 540) then floor = 24 end
 				end
+				-- Record which client session produced the audit so the exported
+				-- report documents the viewport it was measured on.
+				local vp = responsive.viewport
+				checklist.setContext({
+					viewport = string.format("%dx%d", math.floor(vp.X), math.floor(vp.Y)),
+					touch = floor > 0,
+					mode = floor > 0 and "compact-touch" or "desktop",
+				})
 				local report = hitAudit.audit(opts.root, { label = "VS-RBLX workbench", minFloor = floor })
 				M.lastAudit = report
 				checklist.setAudit(report)
