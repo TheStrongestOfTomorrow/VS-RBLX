@@ -29,11 +29,11 @@ return function(env)
 		})
 		P.pad(root, 6, 8, 6, 8)
 
-		P.label(root, {
+		P.sectionTitle(root, {
 			size = UDim2.new(1, 0, 0, 20),
 			text = "EXTENSIONS & SECURITY HUB",
 			bold = true,
-			textSize = 11,
+			textSize = theme.type.caption,
 			color = theme.color.muted,
 			zIndex = 22,
 		})
@@ -58,9 +58,9 @@ return function(env)
 		local renderView
 
 		local SUB_TABS = {
-			{ id = "hub", label = "📦 Hub" },
-			{ id = "scanner", label = "🛡 Scanner" },
-			{ id = "system", label = "⚙ Host & Themes" },
+			{ id = "hub", label = "Hub" },
+			{ id = "scanner", label = "Scanner" },
+			{ id = "system", label = "Host & Themes" },
 		}
 		for idx, st in ipairs(SUB_TABS) do
 			local b = P.button(tabStrip, {
@@ -71,8 +71,8 @@ return function(env)
 				color = (st.id == activeSubTab) and Color3.fromRGB(255, 255, 255) or theme.color.sideBarText,
 				bold = true,
 				text = st.label,
-				textSize = 11,
-				radius = 4,
+				textSize = theme.type.caption,
+				radius = theme.metrics.radius.lg,
 				order = idx,
 				zIndex = 23,
 				onClick = function()
@@ -90,12 +90,13 @@ return function(env)
 			local issueUrl = tostring(item.htmlUrl or (issueNumber and ("https://github.com/" .. extensionHub.hubRepo .. "/issues/" .. tostring(issueNumber))) or "")
 			local card = overlay.openModal("ExtensionDetails_" .. extId, 470, 450)
 			P.pad(card, 10, 12, 10, 12)
-			P.label(card, { name = "ExtDetailsTitle", size = UDim2.new(1, -28, 0, 22), text = tostring(manifest.name or extId), bold = true, textSize = 13, color = theme.color.tabActiveText, truncate = true, zIndex = 232 })
-			P.button(card, { size = UDim2.fromOffset(24, 22), pos = UDim2.new(1, -24, 0, 0), text = "✕", radius = 4, zIndex = 232, onClick = function() overlay.closeModal() end })
-			P.label(card, { name = "ExtDetailsMeta", size = UDim2.new(1, 0, 0, 38), pos = UDim2.fromOffset(0, 24), text = string.format("%s · v%s · @%s\n%s", tostring(manifest.template or "template"), tostring(manifest.version or "0.0.0"), tostring(item.author or manifest.author or "community"), scan.ok and "Scanner: clean (declarative template)" or "Scanner: blocked"), textSize = 10, color = scan.ok and theme.color.good or theme.color.bad, wrap = true, zIndex = 232 })
+			P.label(card, { name = "ExtDetailsTitle", size = UDim2.new(1, -28, 0, 22), text = tostring(manifest.name or extId), bold = true, textSize = theme.type.body, color = theme.color.tabActiveText, truncate = true, zIndex = 232 })
+			local extCardClose = P.button(card, { size = UDim2.fromOffset(24, 22), pos = UDim2.new(1, -24, 0, 0), text = "", radius = theme.metrics.radius.xs, zIndex = 232, onClick = function() overlay.closeModal() end })
+		icons.codicon(extCardClose, "close", 14, theme.color.sideBarText, 233)
+			P.label(card, { name = "ExtDetailsMeta", size = UDim2.new(1, 0, 0, 38), pos = UDim2.fromOffset(0, 24), text = string.format("%s · v%s · @%s\n%s", tostring(manifest.template or "template"), tostring(manifest.version or "0.0.0"), tostring(item.author or manifest.author or "community"), scan.ok and "Scanner: clean (declarative template)" or "Scanner: blocked"), textSize = theme.type.tiny, color = scan.ok and theme.color.good or theme.color.bad, wrap = true, zIndex = 232 })
 			local body = P.scroll(card, { name = "ExtDetailsBody", size = UDim2.new(1, 0, 1, -128), pos = UDim2.fromOffset(0, 66), bg = theme.color.editor, barThickness = 4, zIndex = 232 })
 			P.pad(body, 6, 6, 6, 6)
-			local detailsText = P.label(body, { name = "ExtDetailsContent", size = UDim2.new(1, -8, 0, 300), wrap = true, alignY = Enum.TextYAlignment.Top, textSize = 10, color = theme.color.sideBarText, zIndex = 233 })
+			local detailsText = P.label(body, { name = "ExtDetailsContent", size = UDim2.new(1, -8, 0, 300), wrap = true, alignY = Enum.TextYAlignment.Top, textSize = theme.type.tiny, color = theme.color.sideBarText, zIndex = 233 })
 			local compat = tostring(manifest.compatibility or manifest.robloxVersion or "Not declared in this manifest")
 			local perms = tostring((extensionHub.ALLOWED_TEMPLATES[tostring(manifest.template or "")] or {}).desc or "Declarative template restrictions apply")
 			local discussion = issueUrl ~= "" and ("https://github.com/" .. extensionHub.hubRepo .. "/issues/" .. tostring(item.parentIssueNumber or item.issueNumber or "")) or "Not available in CDN metadata"
@@ -106,23 +107,23 @@ return function(env)
 			end
 			renderDetails("", "README")
 			local actions = P.frame(card, { size = UDim2.new(1, 0, 0, 30), pos = UDim2.new(0, 0, 1, -30), zIndex = 234 })
-			P.button(actions, { name = "ExtDetailsTabBtn", size = UDim2.fromOffset(76, 28), text = "Open tab", bg = theme.color.sideBar, textSize = 10, radius = 3, zIndex = 235, onClick = function()
+			P.button(actions, { name = "ExtDetailsTabBtn", size = UDim2.fromOffset(76, 28), text = "Open tab", bg = theme.color.sideBar, textSize = theme.type.tiny, radius = theme.metrics.radius.md, zIndex = 235, onClick = function()
 				codeStore.openVirtualTab("extension-details-" .. extId, tostring(manifest.name or extId) .. " · Details.md", detailsText.Text, "markdown", true)
 				overlay.closeModal()
 			end })
-			P.button(actions, { name = "ExtDiscussionCopyBtn", size = UDim2.fromOffset(90, 28), pos = UDim2.fromOffset(80, 0), text = "Copy discussion", bg = theme.color.sideBar, textSize = 9, radius = 3, zIndex = 235, onClick = function()
+			P.button(actions, { name = "ExtDiscussionCopyBtn", size = UDim2.fromOffset(90, 28), pos = UDim2.fromOffset(80, 0), text = "Copy discussion", bg = theme.color.sideBar, textSize = theme.type.micro, radius = theme.metrics.radius.md, zIndex = 235, onClick = function()
 				if issueUrl ~= "" then clipboard.set(issueUrl); overlay.toast("Copied community issue URL", "good", 2) else overlay.toast("Discussion link unavailable", "warn", 2) end
 			end })
 			if scan.ok then
 				local installed = extensionHub.isInstalled(extId)
 				local actionText = installed and (extensionHub.hasUpdate(extId, manifest.version) and "Update" or "Uninstall") or "Install"
-				P.button(actions, { name = "ExtDetailsInstallBtn", size = UDim2.fromOffset(70, 28), pos = UDim2.new(1, -126, 0, 0), bg = theme.color.accent, text = actionText, textSize = 10, radius = 3, zIndex = 235, onClick = function()
+				P.button(actions, { name = "ExtDetailsInstallBtn", size = UDim2.fromOffset(70, 28), pos = UDim2.new(1, -126, 0, 0), bg = theme.color.accent, text = actionText, textSize = theme.type.tiny, radius = theme.metrics.radius.md, zIndex = 235, onClick = function()
 					local ok, err
 					if installed and actionText == "Uninstall" then ok, err = extensionHub.uninstall(extId) else ok, err = extensionHub.install(manifest) end
 					if ok then overlay.toast(actionText .. " complete: " .. tostring(manifest.name), "good", 2.5); overlay.closeModal() else overlay.toast(tostring(err), "warn", 3) end
 				end })
 			end
-			P.button(actions, { name = "ExtDetailsCloseBtn", size = UDim2.fromOffset(52, 28), pos = UDim2.new(1, -52, 0, 0), text = "Close", bg = theme.color.sideBar, textSize = 10, radius = 3, zIndex = 235, onClick = function() overlay.closeModal() end })
+			P.button(actions, { name = "ExtDetailsCloseBtn", size = UDim2.fromOffset(52, 28), pos = UDim2.new(1, -52, 0, 0), text = "Close", bg = theme.color.sideBar, textSize = theme.type.tiny, radius = theme.metrics.radius.md, zIndex = 235, onClick = function() overlay.closeModal() end })
 			if issueNumber then task.spawn(function()
 				local result = extensionHub.fetchIssueDetails(issueNumber)
 				if result and result.body ~= "" then renderDetails(result.body, result.title) end
@@ -140,7 +141,7 @@ return function(env)
 				name = "ExtCard_" .. extId,
 				size = UDim2.new(1, 0, 0, 86),
 				bg = theme.color.inputBg,
-				radius = 5,
+				radius = theme.metrics.radius.xl,
 				border = scan.ok and theme.color.border or theme.color.bad,
 				order = ord,
 				zIndex = 23,
@@ -150,30 +151,44 @@ return function(env)
 			P.label(card, {
 				size = UDim2.new(1, -78, 0, 16),
 				bold = true,
-				textSize = 12,
+				textSize = theme.type.small,
 				color = theme.color.tabActiveText,
 				text = tostring(manifest.name or item.title or extId),
 				truncate = true,
 				zIndex = 24,
 			})
 
-			-- Security Verdict Badge (`🛡 CLEAN` vs `⛔ BLOCKED`)
-			P.label(card, {
+			-- Security Verdict Badge: shield glyph + CLEAN / BLOCKED caption.
+			local badgeCol = scan.ok and theme.color.good or theme.color.bad
+			local badgeRow = P.frame(card, {
 				name = "ExtScanBadge_" .. extId,
 				size = UDim2.fromOffset(74, 16),
 				pos = UDim2.new(1, -74, 0, 0),
+				zIndex = 24,
+			})
+			local badgeGlyph = P.frame(badgeRow, {
+				name = "BadgeGlyph",
+				size = UDim2.fromOffset(12, 12),
+				pos = UDim2.fromOffset(0, 2),
+				zIndex = 25,
+			})
+			icons.codicon(badgeGlyph, scan.ok and "shield" or "error", 12, badgeCol, 25)
+			P.label(badgeRow, {
+				name = "ExtScanBadgeText_" .. extId,
+				size = UDim2.fromOffset(60, 16),
+				pos = UDim2.fromOffset(15, 0),
 				bold = true,
 				mono = true,
-				textSize = 10,
+				textSize = theme.type.tiny,
 				alignX = Enum.TextXAlignment.Right,
-				color = scan.ok and theme.color.good or theme.color.bad,
-				text = scan.ok and "🛡 CLEAN" or "⛔ BLOCKED",
-				zIndex = 24,
+				color = badgeCol,
+				text = scan.ok and "CLEAN" or "BLOCKED",
+				zIndex = 25,
 			})
 
 			local metaLine = string.format(
 				"%s  ·  v%s  ·  @%s%s",
-				tmplInfo and tmplInfo.badge or "⛔ INVALID",
+				tmplInfo and tmplInfo.badge or "INVALID",
 				tostring(manifest.version or "0.0.0"),
 				tostring(manifest.author or item.author or "community"),
 				item.issueNumber and (" (#" .. tostring(item.issueNumber) .. ")") or ""
@@ -182,7 +197,7 @@ return function(env)
 				size = UDim2.new(1, 0, 0, 14),
 				pos = UDim2.fromOffset(0, 17),
 				mono = true,
-				textSize = 10,
+				textSize = theme.type.tiny,
 				color = theme.color.accent,
 				text = metaLine,
 				truncate = true,
@@ -195,7 +210,7 @@ return function(env)
 			P.label(card, {
 				size = UDim2.new(1, 0, 0, 18),
 				pos = UDim2.fromOffset(0, 32),
-				textSize = 10,
+				textSize = theme.type.tiny,
 				color = scan.ok and theme.color.muted or theme.color.bad,
 				text = summaryStr,
 				truncate = true,
@@ -219,8 +234,8 @@ return function(env)
 					color = Color3.fromRGB(255, 255, 255),
 					bold = true,
 					text = isInst and "Uninstall" or "Install",
-					textSize = 10,
-					radius = 3,
+					textSize = theme.type.tiny,
+					radius = theme.metrics.radius.md,
 					order = 1,
 					zIndex = 25,
 					onClick = function()
@@ -230,7 +245,7 @@ return function(env)
 						else
 							local okI, errOrMan = extensionHub.install(manifest)
 							if okI then
-								overlay.toast("🛡 Verified & installed: " .. tostring(manifest.name) .. " v" .. tostring(manifest.version), "good", 2.4)
+								overlay.toast("Verified & installed: " .. tostring(manifest.name) .. " v" .. tostring(manifest.version), "good", 2.4)
 								if manifest.template == "theme-pack" then
 									local tid = "ext_" .. extId:gsub("[^%w_]", "_")
 									theme.apply(tid)
@@ -250,15 +265,15 @@ return function(env)
 						bg = theme.color.good,
 						color = Color3.fromRGB(16, 24, 20),
 						bold = true,
-						text = "⬆ v" .. tostring(manifest.version),
-						textSize = 10,
-						radius = 3,
+						text = "v" .. tostring(manifest.version),
+						textSize = theme.type.tiny,
+						radius = theme.metrics.radius.md,
 						order = 2,
 						zIndex = 25,
 						onClick = function()
 							local okU, errU = extensionHub.install(manifest)
 							if okU then
-								overlay.toast("⬆ Updated " .. tostring(manifest.name) .. " to v" .. tostring(manifest.version), "good", 2.4)
+								overlay.toast("Updated " .. tostring(manifest.name) .. " to v" .. tostring(manifest.version), "good", 2.4)
 							else
 								overlay.toast(tostring(errU), "bad", 3)
 							end
@@ -274,8 +289,8 @@ return function(env)
 				bg = theme.color.sideBar,
 				hoverBg = theme.color.hover,
 				text = "Details",
-				textSize = 10,
-				radius = 3,
+				textSize = theme.type.tiny,
+				radius = theme.metrics.radius.md,
 				order = 2,
 				zIndex = 25,
 				onClick = function() openExtensionDetails(item, manifest, scan) end,
@@ -299,7 +314,7 @@ return function(env)
 				P.label(scroll, {
 					size = UDim2.new(1, 0, 0, 20),
 					bold = true,
-					textSize = 11,
+					textSize = theme.type.caption,
 					color = theme.color.tabActiveText,
 					text = "▾ " .. title,
 					order = ord,
@@ -314,19 +329,19 @@ return function(env)
 					name = "HubSyncBanner",
 					size = UDim2.new(1, 0, 0, 112),
 					bg = theme.color.sideBarHeader,
-					radius = 5,
+					radius = theme.metrics.radius.xl,
 					border = theme.color.border,
 					order = ord,
 					zIndex = 23,
 				})
 				P.pad(syncCard, 6, 8, 6, 8)
-				local srcTag = extensionHub.lastSyncSource == "cdn" and " · ⚡ Fastly CDN"
+				local srcTag = extensionHub.lastSyncSource == "cdn" and " · Fastly CDN"
 					or (extensionHub.lastSyncSource == "github_api" and " · Live API" or "")
 				P.label(syncCard, {
 					size = UDim2.new(1, 0, 0, 16),
-					text = "🛡 5-Template Marketplace (10/page + Sub-Issue SemVer)" .. srcTag,
+					text = "5-Template Marketplace (10/page + Sub-Issue SemVer)" .. srcTag,
 					bold = true,
-					textSize = 10,
+					textSize = theme.type.tiny,
 					color = theme.color.good,
 					truncate = true,
 					zIndex = 24,
@@ -339,9 +354,9 @@ return function(env)
 					hoverBg = theme.color.accentHover,
 					color = Color3.fromRGB(255, 255, 255),
 					bold = true,
-					text = "↻ Sync Marketplace (CDN + Sub-Issues)",
-					textSize = 10,
-					radius = 4,
+					text = "Sync Marketplace (CDN + Sub-Issues)",
+					textSize = theme.type.tiny,
+					radius = theme.metrics.radius.lg,
 					zIndex = 24,
 					onClick = function()
 						local list, err = extensionHub.syncFromGitHub()
@@ -401,8 +416,8 @@ return function(env)
 						color = isSel and Color3.fromRGB(255, 255, 255) or theme.color.sideBarText,
 						bold = isSel,
 						text = fl.label,
-						textSize = 10,
-						radius = 10,
+						textSize = theme.type.tiny,
+						radius = theme.metrics.radius.pill,
 						order = fIdx,
 						zIndex = 25,
 						onClick = function()
@@ -441,9 +456,9 @@ return function(env)
 							bg = theme.color.inputBg,
 							hoverBg = theme.color.accent,
 							alignX = Enum.TextXAlignment.Left,
-							text = "  🛠 " .. tl.label .. "  (" .. tl.extName .. ")",
-							textSize = 11,
-							radius = 4,
+							text = "  " .. tl.label .. "  (" .. tl.extName .. ")",
+							textSize = theme.type.caption,
+							radius = theme.metrics.radius.lg,
 							order = ord,
 							zIndex = 23,
 							onClick = function()
@@ -474,9 +489,9 @@ return function(env)
 							hoverBg = theme.color.accent,
 							color = theme.color.tabActiveText,
 							bold = true,
-							text = string.format("⬇ Load %d More Extensions (Page %d)", extensionHub.PAGE_SIZE, extensionHub.currentPage + 1),
-							textSize = 11,
-							radius = 5,
+							text = string.format("Load %d More Extensions (Page %d)", extensionHub.PAGE_SIZE, extensionHub.currentPage + 1),
+							textSize = theme.type.caption,
+							radius = theme.metrics.radius.xl,
 							border = theme.color.accent,
 							order = ord,
 							zIndex = 24,
@@ -525,8 +540,8 @@ return function(env)
 							hoverBg = theme.color.hover,
 							text = tmplId:gsub("%-pack$", ""):gsub("%-preset$", ""),
 							mono = true,
-							textSize = 10,
-							radius = 3,
+							textSize = theme.type.tiny,
+							radius = theme.metrics.radius.md,
 							order = idx,
 							zIndex = 24,
 							onClick = function()
@@ -556,8 +571,8 @@ return function(env)
 						hoverBg = theme.color.hover,
 						text = tmplId,
 						mono = true,
-						textSize = 10,
-						radius = 3,
+						textSize = theme.type.tiny,
+						radius = theme.metrics.radius.md,
 						order = idx,
 						zIndex = 24,
 						onClick = function()
@@ -575,7 +590,7 @@ return function(env)
 				local boxWrap = P.frame(scroll, {
 					size = UDim2.new(1, 0, 0, 96),
 					bg = theme.color.inputBg,
-					radius = 4,
+					radius = theme.metrics.radius.lg,
 					border = theme.color.border,
 					order = ord,
 					zIndex = 23,
@@ -616,9 +631,9 @@ return function(env)
 					hoverBg = theme.color.accentHover,
 					color = Color3.fromRGB(255, 255, 255),
 					bold = true,
-					text = "🛡 Scan",
-					textSize = 10,
-					radius = 3,
+					text = "Scan",
+					textSize = theme.type.tiny,
+					radius = theme.metrics.radius.md,
 					order = 1,
 					zIndex = 24,
 					onClick = function()
@@ -636,15 +651,15 @@ return function(env)
 					color = Color3.fromRGB(16, 24, 20),
 					bold = true,
 					text = "Install",
-					textSize = 10,
-					radius = 3,
+					textSize = theme.type.tiny,
+					radius = theme.metrics.radius.md,
 					order = 2,
 					zIndex = 24,
 					onClick = function()
 						local okI, msg = extensionHub.install(scannerText)
 						lastScanResult = extensionHub.scanSubmission(scannerText)
 						if okI then
-							overlay.toast("🛡 Installed verified extension!", "good", 2.4)
+							overlay.toast("Installed verified extension!", "good", 2.4)
 						else
 							overlay.toast(tostring(msg), "bad", 3.2)
 						end
@@ -659,8 +674,8 @@ return function(env)
 					bg = theme.color.inputBg,
 					hoverBg = theme.color.hover,
 					text = "Copy Issue MD",
-					textSize = 10,
-					radius = 3,
+					textSize = theme.type.tiny,
+					radius = theme.metrics.radius.md,
 					order = 3,
 					zIndex = 24,
 					onClick = function()
@@ -682,7 +697,7 @@ return function(env)
 					name = "MalwareScanVerdictCard",
 					size = UDim2.new(1, 0, 0, 74),
 					bg = theme.color.sideBarHeader,
-					radius = 4,
+					radius = theme.metrics.radius.lg,
 					border = lastScanResult.ok and theme.color.good or theme.color.bad,
 					order = ord,
 					zIndex = 23,
@@ -692,11 +707,11 @@ return function(env)
 					name = "MalwareScanVerdictTitle",
 					size = UDim2.new(1, 0, 0, 16),
 					bold = true,
-					textSize = 11,
+					textSize = theme.type.caption,
 					color = lastScanResult.ok and theme.color.good or theme.color.bad,
 					text = lastScanResult.ok
-						and ("🛡 VERIFIED CLEAN — Template `" .. tostring(lastScanResult.manifest.template) .. "`")
-						or string.format("⛔ BLOCKED (%d security/schema violation(s))", #(lastScanResult.findings or {})),
+						and ("VERIFIED CLEAN — Template `" .. tostring(lastScanResult.manifest.template) .. "`")
+						or string.format("BLOCKED (%d security/schema violation(s))", #(lastScanResult.findings or {})),
 					truncate = true,
 					zIndex = 24,
 				})
@@ -705,7 +720,7 @@ return function(env)
 					size = UDim2.new(1, 0, 0, 44),
 					pos = UDim2.fromOffset(0, 18),
 					wrap = true,
-					textSize = 10,
+					textSize = theme.type.tiny,
 					alignY = Enum.TextYAlignment.Top,
 					color = theme.color.sideBarText,
 					text = lastScanResult.ok
@@ -730,7 +745,7 @@ return function(env)
 					local card = P.frame(scroll, {
 						size = UDim2.new(1, 0, 0, 34),
 						bg = theme.color.inputBg,
-						radius = 4,
+						radius = theme.metrics.radius.lg,
 						order = ord,
 						zIndex = 23,
 					})
@@ -738,7 +753,7 @@ return function(env)
 						size = UDim2.new(1, -66, 0, 18),
 						pos = UDim2.fromOffset(8, 2),
 						bold = true,
-						textSize = 11,
+						textSize = theme.type.caption,
 						color = theme.color.tabActiveText,
 						text = c.name,
 						truncate = true,
@@ -748,7 +763,7 @@ return function(env)
 						size = UDim2.new(1, -66, 0, 14),
 						pos = UDim2.fromOffset(8, 18),
 						mono = true,
-						textSize = 10,
+						textSize = theme.type.tiny,
 						color = theme.color.muted,
 						text = c.detail,
 						zIndex = 24,
@@ -757,7 +772,7 @@ return function(env)
 						size = UDim2.fromOffset(56, 34),
 						pos = UDim2.new(1, -60, 0, 0),
 						bold = true,
-						textSize = 10,
+						textSize = theme.type.tiny,
 						alignX = Enum.TextXAlignment.Right,
 						color = c.ok and theme.color.good or theme.color.warn,
 						text = c.ok and "ACTIVE" or "FALLBACK",
@@ -777,10 +792,10 @@ return function(env)
 						bg = theme.color.inputBg,
 						hoverBg = theme.color.listActive,
 						alignX = Enum.TextXAlignment.Left,
-						textSize = 12,
+						textSize = theme.type.small,
 						color = theme.color.sideBarText,
-						text = "  🎨  " .. t.label,
-						radius = 4,
+						text = "  " .. t.label,
+						radius = theme.metrics.radius.lg,
 						order = ord,
 						zIndex = 23,
 						onClick = function()
@@ -797,7 +812,7 @@ return function(env)
 					local row = P.frame(scroll, {
 						size = UDim2.new(1, 0, 0, 26),
 						bg = theme.color.inputBg,
-						radius = 4,
+						radius = theme.metrics.radius.lg,
 						order = ord,
 						zIndex = 23,
 					})
@@ -807,7 +822,7 @@ return function(env)
 					P.label(row, {
 						size = UDim2.new(1, -44, 1, 0),
 						pos = UDim2.fromOffset(36, 0),
-						textSize = 11,
+						textSize = theme.type.caption,
 						color = theme.color.sideBarText,
 						text = lang.name .. extLabel,
 						truncate = true,

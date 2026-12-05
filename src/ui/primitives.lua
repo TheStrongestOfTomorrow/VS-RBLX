@@ -1,18 +1,36 @@
--- Clean Roblox UI constructor primitives for VS-RBLX panels, buttons, inputs, and scrollbars.
+-- Shared UI primitives for VS-RBLX.
+--
+-- Every panel builds its chrome from these constructors so spacing, radii,
+-- typography, borders and interaction states stay identical across the
+-- workbench.  Geometry comes from `theme.metrics` / `theme.type`, colors from
+-- `theme.color`; nothing here hard-codes a palette value.
 return function(env)
 	local theme = env.require("ui/theme")
 	local P = {}
 
+	local METRICS = theme.metrics
+	local TYPE = theme.type
+	local iconsMod = nil
+
+	-- `ui/icons` depends on this module, so it is resolved lazily (and cached)
+	-- to keep the dependency graph acyclic.
+	local function icons()
+		if iconsMod == nil then
+			iconsMod = env.require("ui/icons")
+		end
+		return iconsMod
+	end
+
 	function P.corner(inst, radius)
 		local c = Instance.new("UICorner", inst)
-		c.CornerRadius = UDim.new(0, radius or 4)
+		c.CornerRadius = UDim.new(0, radius or METRICS.radius.xs)
 		return c
 	end
 
 	function P.stroke(inst, color, thickness)
 		local s = Instance.new("UIStroke", inst)
-		s.Color = color or theme.color.border
-		s.Thickness = thickness or 1
+		s.Color = color or theme.color.widgetBorder
+		s.Thickness = thickness or METRICS.border.thin
 		s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		return s
 	end
@@ -55,6 +73,7 @@ return function(env)
 		if props.order then f.LayoutOrder = props.order end
 		if props.visible ~= nil then f.Visible = props.visible end
 		if props.active ~= nil then f.Active = props.active end
+		-- Corners are opt-in: VS Code surfaces are flat by default.
 		if props.radius then P.corner(f, props.radius) end
 		if props.border then P.stroke(f, props.border, props.borderWidth) end
 		return f
@@ -70,7 +89,7 @@ return function(env)
 		lbl.Size = props.size or UDim2.new(1, 0, 0, 20)
 		lbl.Position = props.pos or UDim2.fromOffset(0, 0)
 		lbl.Font = props.mono and theme.font.mono or (props.bold and theme.font.uiBold or theme.font.ui)
-		lbl.TextSize = props.textSize or theme.sizes.uiFont
+		lbl.TextSize = props.textSize or TYPE.body
 		lbl.TextColor3 = props.color or theme.color.sideBarText
 		lbl.Text = tostring(props.text or "")
 		lbl.RichText = props.rich == true
@@ -93,13 +112,13 @@ return function(env)
 		btn.BorderSizePixel = 0
 		btn.AutoButtonColor = false
 		local baseBg = props.bg
-		local hoverBg = props.hoverBg or theme.color.hover
+		local hoverBg = props.hoverBg or theme.color.listHover
 		btn.BackgroundColor3 = baseBg or hoverBg
 		btn.BackgroundTransparency = baseBg and (props.transparency or 0) or 1
-		btn.Size = props.size or UDim2.fromOffset(80, 26)
+		btn.Size = props.size or UDim2.fromOffset(80, METRICS.control.button)
 		btn.Position = props.pos or UDim2.fromOffset(0, 0)
 		btn.Font = props.mono and theme.font.mono or (props.bold and theme.font.uiMedium or theme.font.ui)
-		btn.TextSize = props.textSize or theme.sizes.uiFont
+		btn.TextSize = props.textSize or TYPE.body
 		btn.TextColor3 = props.color or theme.color.sideBarText
 		btn.Text = tostring(props.text or "")
 		btn.TextXAlignment = props.alignX or Enum.TextXAlignment.Center
@@ -108,7 +127,7 @@ return function(env)
 		if props.order then btn.LayoutOrder = props.order end
 		if props.visible ~= nil then btn.Visible = props.visible end
 		if props.radius then P.corner(btn, props.radius) end
-		if props.border then P.stroke(btn, props.border, 1) end
+		if props.border then P.stroke(btn, props.border, props.borderWidth) end
 
 		btn.MouseEnter:Connect(function()
 			if props.activeState and props.activeState() then return end
@@ -134,14 +153,14 @@ return function(env)
 		props = props or {}
 		local wrap = P.frame(parent, {
 			name = props.name or "InputWrap",
-			size = props.size or UDim2.new(1, 0, 0, 26),
+			size = props.size or UDim2.new(1, 0, 0, METRICS.control.input),
 			pos = props.pos,
 			bg = props.bg or theme.color.inputBg,
-			radius = 3,
+			radius = METRICS.radius.sm,
 			order = props.order,
 			zIndex = props.zIndex,
 		})
-		local borderStroke = P.stroke(wrap, theme.color.inputBorder, 1)
+		local borderStroke = P.stroke(wrap, props.border or theme.color.widgetBorder, METRICS.border.thin)
 		P.pad(wrap, 0, 6, 0, 6)
 
 		local box = Instance.new("TextBox", wrap)
@@ -152,20 +171,20 @@ return function(env)
 		box.ClearTextOnFocus = false
 		box.MultiLine = props.multiLine == true
 		box.Font = props.mono and theme.font.mono or theme.font.ui
-		box.TextSize = props.textSize or theme.sizes.uiFont
+		box.TextSize = props.textSize or TYPE.body
 		box.TextColor3 = theme.color.editorText
 		box.PlaceholderText = props.placeholder or ""
-		box.PlaceholderColor3 = theme.color.muted
+		box.PlaceholderColor3 = theme.color.inputPlaceholder
 		box.Text = props.value or ""
 		box.TextXAlignment = Enum.TextXAlignment.Left
 		box.TextYAlignment = props.multiLine and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center
 		if props.zIndex then box.ZIndex = props.zIndex + 1 end
 
 		box.Focused:Connect(function()
-			borderStroke.Color = theme.color.inputFocus
+			borderStroke.Color = theme.color.focusBorder
 		end)
 		box.FocusLost:Connect(function(enterPressed)
-			borderStroke.Color = theme.color.inputBorder
+			borderStroke.Color = props.border or theme.color.widgetBorder
 			if props.onSubmit and enterPressed then
 				props.onSubmit(box.Text)
 			end
@@ -199,6 +218,295 @@ return function(env)
 		if props.order then sf.LayoutOrder = props.order end
 		if props.visible ~= nil then sf.Visible = props.visible end
 		return sf
+	end
+
+	-- ---------------------------------------------------------------------
+	-- Composite primitives
+	--
+	-- These are the pieces every panel used to re-implement (with slightly
+	-- different radii, paddings and colors).  Centralising them is what makes
+	-- the workbench read as one product.
+	-- ---------------------------------------------------------------------
+
+	-- VS Code section caption: small, uppercase, muted.  Used for
+	-- "EXPLORER", "OPEN EDITORS", "PROBLEMS" and friends.
+	function P.sectionTitle(parent, props)
+		props = props or {}
+		local lbl = P.label(parent, {
+			name = props.name or "SectionTitle",
+			size = props.size or UDim2.new(1, 0, 0, props.height or METRICS.control.row),
+			pos = props.pos,
+			text = props.text or "",
+			bold = props.bold,
+			textSize = props.textSize or TYPE.section,
+			color = props.color or theme.color.sectionTitle,
+			alignX = props.alignX or Enum.TextXAlignment.Left,
+			alignY = props.alignY or Enum.TextYAlignment.Center,
+			truncate = props.truncate,
+			zIndex = props.zIndex,
+			order = props.order,
+			visible = props.visible,
+		})
+		return lbl
+	end
+
+	-- Icon-only button used by every title bar and section header toolbar.
+	-- The icon is drawn with the Frame-based codicon library so it stays
+	-- monochrome and aligned with the surrounding text.
+	function P.iconButton(parent, props)
+		props = props or {}
+		local size = props.size or UDim2.fromOffset(METRICS.control.toolbar, METRICS.control.toolbar)
+		local btn = P.button(parent, {
+			name = props.name or "IconButton",
+			size = size,
+			pos = props.pos,
+			bg = props.bg,
+			hoverBg = props.hoverBg or theme.color.toolbarHover,
+			color = props.color or theme.color.iconForeground,
+			text = "",
+			order = props.order,
+			zIndex = props.zIndex,
+			visible = props.visible,
+			radius = props.radius,
+			onClick = props.onClick,
+		})
+		local iconSize = props.iconSize or METRICS.icon.md
+		local holder = P.frame(btn, {
+			name = "IconHolder",
+			size = UDim2.fromOffset(iconSize, iconSize),
+			pos = UDim2.fromOffset(
+				math.floor((size.X.Offset - iconSize) / 2),
+				math.floor((size.Y.Offset - iconSize) / 2)
+			),
+			zIndex = (props.zIndex or 1) + 1,
+		})
+		if props.icon then
+			icons().codicon(holder, props.icon, iconSize, props.iconColor or props.color or theme.color.iconForeground, (props.zIndex or 1) + 1)
+		end
+		return btn, holder
+	end
+
+	-- Button with a monochrome codicon in front of its label.  This is the
+	-- replacement for the emoji-prefixed buttons the workbench used to ship:
+	-- every action now reads with the same icon system as the rest of the UI.
+	function P.iconTextButton(parent, props)
+		props = props or {}
+		local size = props.size or UDim2.fromOffset(96, METRICS.control.button)
+		local iconSize = props.iconSize or METRICS.icon.md
+		local inset = props.iconInset or METRICS.space.xs
+		local z = props.zIndex or 1
+		local btn = P.button(parent, {
+			name = props.name or "IconTextButton",
+			size = size,
+			pos = props.pos,
+			bg = props.bg,
+			hoverBg = props.hoverBg,
+			color = props.color,
+			text = "",
+			order = props.order,
+			zIndex = z,
+			visible = props.visible,
+			radius = props.radius,
+			onClick = props.onClick,
+		})
+		local holder = P.frame(btn, {
+			name = "IconHolder",
+			size = UDim2.fromOffset(iconSize, iconSize),
+			pos = UDim2.fromOffset(inset, math.floor((size.Y.Offset - iconSize) * 0.5)),
+			zIndex = z + 1,
+		})
+		icons().codicon(holder, props.icon, iconSize,
+			props.iconColor or props.color or theme.color.iconForeground, z + 1)
+		local label = nil
+		if props.text and props.text ~= "" then
+			label = P.label(btn, {
+				name = "ButtonLabel",
+				size = UDim2.new(1, -(inset + iconSize + 6), 1, 0),
+				pos = UDim2.fromOffset(inset + iconSize + 4, 0),
+				text = props.text,
+				bold = props.bold,
+				textSize = props.textSize or TYPE.body,
+				color = props.color or theme.color.foreground,
+				alignX = props.alignX or Enum.TextXAlignment.Left,
+				truncate = true,
+				zIndex = z + 1,
+			})
+		end
+		-- The caption label is returned so callers can retitle the button
+		-- without touching the (deliberately empty) button text.
+		return btn, holder, label
+	end
+
+	-- 1px hairline separator.
+	function P.divider(parent, props)
+		props = props or {}
+		return P.frame(parent, {
+			name = props.name or "Divider",
+			size = props.size or UDim2.new(1, 0, 0, METRICS.border.thin),
+			pos = props.pos,
+			bg = props.bg or theme.color.border,
+			zIndex = props.zIndex,
+			order = props.order,
+		})
+	end
+
+	-- Small rounded chip, used for tags, versions and filter pills.
+	function P.chip(parent, props)
+		props = props or {}
+		local wrap = P.frame(parent, {
+			name = props.name or "Chip",
+			size = props.size or UDim2.fromOffset(64, 18),
+			pos = props.pos,
+			bg = props.bg or theme.color.chipBg,
+			radius = METRICS.radius.sm,
+			order = props.order,
+			zIndex = props.zIndex,
+			visible = props.visible,
+		})
+		P.pad(wrap, 0, 6, 0, 6)
+		P.label(wrap, {
+			size = UDim2.fromScale(1, 1),
+			text = props.text or "",
+			textSize = props.textSize or TYPE.caption,
+			color = props.color or theme.color.foreground,
+			alignX = Enum.TextXAlignment.Center,
+			zIndex = (props.zIndex or 1) + 1,
+		})
+		return wrap
+	end
+
+	-- Solid count badge (SCM changes, validation issues, ...).
+	function P.badge(parent, props)
+		props = props or {}
+		local wrap = P.frame(parent, {
+			name = props.name or "Badge",
+			size = props.size or UDim2.fromOffset(18, 18),
+			pos = props.pos,
+			bg = props.bg or theme.color.badgeBg,
+			radius = METRICS.radius.pill,
+			order = props.order,
+			zIndex = props.zIndex,
+			visible = props.visible,
+		})
+		P.label(wrap, {
+			size = UDim2.fromScale(1, 1),
+			text = props.text or "",
+			bold = true,
+			textSize = props.textSize or TYPE.caption,
+			color = props.color or theme.color.badgeText,
+			alignX = Enum.TextXAlignment.Center,
+			zIndex = (props.zIndex or 1) + 1,
+		})
+		return wrap
+	end
+
+	-- A sidebar/list row with VS Code's hover and selection treatment.
+	-- `selected` swaps in the active-selection color, matching the sidebar,
+	-- quick pick and tree views.
+	function P.listRow(parent, props)
+		props = props or {}
+		local row = P.button(parent, {
+			name = props.name or "Row",
+			size = props.size or UDim2.new(1, 0, 0, METRICS.control.row),
+			pos = props.pos,
+			bg = props.selected and theme.color.listActiveSelection or nil,
+			hoverBg = theme.color.listHover,
+			text = "",
+			alignX = props.alignX or Enum.TextXAlignment.Left,
+			order = props.order,
+			zIndex = props.zIndex,
+			visible = props.visible,
+			onClick = props.onClick,
+		})
+		if props.selected then
+			row.BackgroundTransparency = 0
+		end
+		return row
+	end
+
+	-- Marks a row/button as the current selection and keeps the hover state
+	-- from overriding it.
+	function P.setSelected(btn, selected)
+		if not btn then return end
+		if selected then
+			btn.BackgroundColor3 = theme.color.listActiveSelection
+			btn.BackgroundTransparency = 0
+		else
+			btn.BackgroundColor3 = theme.color.listHover
+			btn.BackgroundTransparency = 1
+		end
+	end
+
+	-- Collapsible tree section header: a disclosure chevron followed by an
+	-- uppercase caption, exactly like VS Code's "OPEN EDITORS" / "WORKSPACE"
+	-- rows.  `P.sectionHeaderParts` fills an existing container (typically a
+	-- button that toggles the section) and returns the chevron holder and the
+	-- caption so callers can update them.
+	function P.sectionHeaderParts(container, props)
+		props = props or {}
+		local rowHeight = props.height or METRICS.control.row
+		local iconSize = props.iconSize or METRICS.icon.sm
+		local padLeft = props.padLeft or METRICS.space.xs
+		local holder = P.frame(container, {
+			name = "Chevron",
+			size = UDim2.fromOffset(iconSize, iconSize),
+			pos = UDim2.fromOffset(padLeft, math.floor((rowHeight - iconSize) * 0.5)),
+			zIndex = (props.zIndex or 1) + 1,
+		})
+		icons().codicon(holder, props.expanded == false and "chevronRight" or "chevronDown",
+			iconSize, props.chevronColor or theme.color.iconMuted, (props.zIndex or 1) + 1)
+		local caption = P.label(container, {
+			name = "Caption",
+			size = UDim2.new(1, -(props.actionWidth or 0), 1, 0),
+			pos = UDim2.fromOffset(padLeft + iconSize + METRICS.space.xs, 0),
+			text = props.text or "",
+			bold = props.bold,
+			textSize = props.textSize or TYPE.section,
+			color = props.color or theme.color.sectionTitle,
+			truncate = true,
+			zIndex = (props.zIndex or 1) + 1,
+		})
+		return holder, caption
+	end
+
+	function P.sectionHeader(parent, props)
+		props = props or {}
+		local rowHeight = props.height or METRICS.control.row
+		local row = P.frame(parent, {
+			name = props.name or "SectionHeader",
+			size = props.size or UDim2.new(1, 0, 0, rowHeight),
+			pos = props.pos,
+			bg = props.bg,
+			order = props.order,
+			zIndex = props.zIndex,
+		})
+		local holder, caption = P.sectionHeaderParts(row, props)
+		return row, holder, caption
+	end
+
+	-- Panel header: a flat title strip with an optional action cluster on the
+	-- right, matching VS Code's "viewlet header" and panel tabs.
+	function P.panelHeader(parent, props)
+		props = props or {}
+		local header = P.frame(parent, {
+			name = props.name or "PanelHeader",
+			size = props.size or UDim2.new(1, 0, 0, METRICS.control.toolbar),
+			pos = props.pos,
+			bg = props.bg,
+			zIndex = props.zIndex,
+			order = props.order,
+		})
+		if props.text then
+			P.sectionTitle(header, {
+				size = UDim2.new(1, -(props.actionWidth or 0), 1, 0),
+				pos = UDim2.fromOffset(props.padLeft or METRICS.space.md, 0),
+				text = props.text,
+				textSize = props.textSize or TYPE.section,
+				color = props.color or theme.color.sectionTitle,
+				zIndex = (props.zIndex or 1) + 1,
+			})
+		end
+		return header
 	end
 
 	return P

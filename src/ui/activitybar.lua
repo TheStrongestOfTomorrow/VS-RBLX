@@ -75,7 +75,7 @@ return function(env)
 					size = UDim2.fromOffset(16, 16),
 					pos = UDim2.fromOffset(26, 26),
 					bg = theme.color.accent,
-					radius = 8,
+					radius = theme.metrics.radius.pill,
 					visible = false,
 					zIndex = 30,
 				})
@@ -83,7 +83,7 @@ return function(env)
 					size = UDim2.fromScale(1, 1),
 					text = "0",
 					bold = true,
-					textSize = 10,
+					textSize = theme.type.tiny,
 					color = Color3.fromRGB(255, 255, 255),
 					alignX = Enum.TextXAlignment.Center,
 					zIndex = 31,

@@ -2,6 +2,7 @@
 return function(env)
 	local P = env.require("ui/primitives")
 	local theme = env.require("ui/theme")
+	local icons = env.require("ui/icons")
 	local overlay = env.require("ui/overlay")
 	local runner = env.require("runtime/runner")
 	local execution = env.require("tools/execution")
@@ -17,11 +18,11 @@ return function(env)
 		})
 		P.pad(root, 6, 10, 6, 10)
 
-		P.label(root, {
+		P.sectionTitle(root, {
 			size = UDim2.new(1, 0, 0, 22),
 			text = "RUN AND DEBUG",
 			bold = true,
-			textSize = 11,
+			textSize = theme.type.caption,
 			color = theme.color.muted,
 			zIndex = 22,
 		})
@@ -37,9 +38,9 @@ return function(env)
 			bg = theme.color.good,
 			color = Color3.fromRGB(18, 22, 18),
 			bold = true,
-			text = "▶ Run Active Script (F5)",
-			textSize = 12,
-			radius = 4,
+			text = "Run Active Script (F5)",
+			textSize = theme.type.small,
+			radius = theme.metrics.radius.lg,
 			zIndex = 23,
 			onClick = function()
 				local ok, err = execution.runActive()
@@ -58,8 +59,8 @@ return function(env)
 			color = Color3.fromRGB(255, 255, 255),
 			bold = true,
 			text = "■ Stop",
-			textSize = 12,
-			radius = 4,
+			textSize = theme.type.small,
+			radius = theme.metrics.radius.lg,
 			zIndex = 23,
 			onClick = function()
 				local n = execution.stop()
@@ -72,7 +73,7 @@ return function(env)
 			size = UDim2.new(1, 0, 0, 20),
 			pos = UDim2.fromOffset(0, 64),
 			bold = true,
-			textSize = 11,
+			textSize = theme.type.caption,
 			color = theme.color.sideBarText,
 			text = "▾ WATCH EXPRESSIONS",
 			zIndex = 22,
@@ -92,8 +93,8 @@ return function(env)
 			bg = theme.color.accent,
 			color = Color3.fromRGB(255, 255, 255),
 			text = "Add",
-			textSize = 11,
-			radius = 4,
+			textSize = theme.type.caption,
+			radius = theme.metrics.radius.lg,
 			zIndex = 22,
 		})
 
@@ -114,7 +115,7 @@ return function(env)
 				local row = P.frame(watchScroll, {
 					size = UDim2.new(1, 0, 0, 36),
 					bg = theme.color.inputBg,
-					radius = 4,
+					radius = theme.metrics.radius.lg,
 					order = idx,
 					zIndex = 23,
 				})
@@ -122,7 +123,7 @@ return function(env)
 					size = UDim2.new(1, -28, 0, 18),
 					pos = UDim2.fromOffset(6, 2),
 					mono = true,
-					textSize = 11,
+					textSize = theme.type.caption,
 					color = theme.color.accent,
 					text = expr,
 					truncate = true,
@@ -132,23 +133,24 @@ return function(env)
 					size = UDim2.new(1, -12, 0, 16),
 					pos = UDim2.fromOffset(6, 18),
 					mono = true,
-					textSize = 11,
+					textSize = theme.type.caption,
 					color = ok and theme.color.good or theme.color.bad,
 					text = "=> " .. tostring(val),
 					truncate = true,
 					zIndex = 24,
 				})
-				P.button(row, {
+				local watchClose = P.button(row, {
 					size = UDim2.fromOffset(20, 18),
 					pos = UDim2.new(1, -22, 0, 2),
-					text = "✕",
-					textSize = 10,
+					text = "",
+					textSize = theme.type.tiny,
 					zIndex = 24,
 					onClick = function()
 						table.remove(watches, idx)
 						refreshWatches()
 					end,
 				})
+				icons.codicon(watchClose, "close", 12, theme.color.muted, 25)
 			end
 		end
 

@@ -165,6 +165,229 @@ if stripCodeIndent(indentFixture, true) ~= compactFixture then
 	os.exit(1)
 end
 
+-- ---------------------------------------------------------------------------
+-- Byte compaction
+--
+-- The published loader is fetched with a single HttpGet and has a hard byte
+-- budget, so the bundler squeezes the module text without changing what it
+-- means:
+--   * blank lines are dropped,
+--   * spaces around binary operators are removed,
+--   * trailing commas of table constructors are dropped,
+--   * lines that continue an expression are joined.
+--
+-- Every step is purely syntactic.  String literals are never touched (the
+-- scanner marks them first), the assembled bundle is still parsed by the
+-- official Luau compiler before it is written, and the E2E suite executes the
+-- result, so a mistake here fails loudly instead of shipping.
+-- ---------------------------------------------------------------------------
+
+local COMPACT_JOIN_END = {
+	[","] = true, ["("] = true, ["{"] = true, ["["] = true,
+	["="] = true, ["+"] = true, ["-"] = true, ["*"] = true,
+	["/"] = true, ["%"] = true, ["^"] = true, ["<"] = true,
+	[">"] = true, ["~"] = true,
+}
+
+local function isWordChar(c)
+	return c ~= nil and c:match("[%w_]") ~= nil
+end
+
+local function isOperandEnd(c)
+	return c ~= nil and (isWordChar(c) or c == ")" or c == "]" or c == "}")
+end
+
+local function isOperandStart(c)
+	return c ~= nil and (isWordChar(c) or c == "(" or c == '"' or c == "'")
+end
+
+-- Marks every byte that belongs to a string literal so the compaction never
+-- rewrites literal content.
+local function scanStrings(text)
+	local inString = {}
+	local i, n = 1, #text
+	while i <= n do
+		local c = text:sub(i, i)
+		if c == '"' or c == "'" then
+			local quote = c
+			local j = i + 1
+			while j <= n do
+				local ch = text:sub(j, j)
+				if ch == "\\" then
+					j = j + 2
+				elseif ch == quote then
+					break
+				else
+					j = j + 1
+				end
+			end
+			for k = i, math.min(j, n) do inString[k] = true end
+			i = j + 1
+		elseif c == "[" then
+			local eq = text:match("^%[(=*)%[", i)
+			if eq then
+				local close = "]" .. eq .. "]"
+				local j = text:find(close, i + 1, true)
+				if not j then j = n + 1 end
+				for k = i, math.min(j + #close - 1, n) do inString[k] = true end
+				i = j + #close
+			else
+				i = i + 1
+			end
+		else
+			i = i + 1
+		end
+	end
+	return inString
+end
+
+local function squeezeOperators(line, inString, base)
+	local n = #line
+	if n == 0 then return line end
+	local drop = {}
+	local i = 1
+	while i <= n do
+		local c = line:sub(i, i)
+		local opLen = 0
+		if not inString[base + i] then
+			if c == "." and line:sub(i + 1, i + 1) == "." and not inString[base + i + 1] then
+				opLen = 2
+			elseif c:match("[%+%-%*/%%%^<>]") then
+				opLen = 1
+			end
+		end
+		if opLen == 0 then
+			i = i + 1
+		else
+			local k = i - 1
+			while k >= 0 and line:sub(k, k) == " " do k = k - 1 end
+			local left = k >= 0 and line:sub(k, k) or nil
+			local j = i + opLen
+			while j <= n and line:sub(j, j) == " " do j = j + 1 end
+			local right = j <= n and line:sub(j, j) or nil
+			local ok = isOperandEnd(left) and isOperandStart(right)
+			if ok then
+				-- Never let the squeeze create a comment, a `++`, or a mangled
+				-- number.
+				if left == "-" and right == "-" then ok = false end
+				if left == "+" and right == "+" then ok = false end
+				if left == "." and right == "." then ok = false end
+				if left:match("%d") and right == "." then ok = false end
+				if left == "." and right:match("%d") then ok = false end
+			end
+			if ok then
+				for z = k + 1, i - 1 do drop[z] = true end
+				for z = i + opLen, j - 1 do drop[z] = true end
+			end
+			i = j > i and j or (i + 1)
+		end
+	end
+	local removed = false
+	for z = 1, n do
+		if drop[z] then removed = true break end
+	end
+	if not removed then return line end
+	local out = {}
+	for z = 1, n do
+		if not drop[z] then out[#out + 1] = line:sub(z, z) end
+	end
+	return table.concat(out)
+end
+
+local function compactSource(text)
+	local inString = scanStrings(text)
+
+	local lines = {}
+	local lineStart = 1
+	local base = 0
+	while true do
+		local nl = text:find("\n", lineStart, true)
+		if not nl then
+			lines[#lines + 1] = { text = text:sub(lineStart), base = base }
+			break
+		end
+		lines[#lines + 1] = { text = text:sub(lineStart, nl - 1), base = base }
+		base = nl
+		lineStart = nl + 1
+	end
+
+	-- Drop the trailing comma of a table constructor and squeeze operators.
+	for idx = 1, #lines do
+		local entry = lines[idx]
+		local line = entry.text
+		local trimmed = line:match("^(.-)%s*$")
+		if #trimmed > 0 and trimmed:sub(-1) == "," and not inString[entry.base + #trimmed] then
+			local nxt = lines[idx + 1] and lines[idx + 1].text or ""
+			local nxtChar = nxt:match("^%s*(.)")
+			if nxtChar == "}" or nxtChar == "]" then
+				line = trimmed:sub(1, #trimmed - 1) .. line:sub(#trimmed + 1)
+			end
+		end
+		entry.text = squeezeOperators(line, inString, entry.base)
+	end
+
+	-- Drop blank lines and remember the boundary characters used for joining.
+	local kept = {}
+	for idx = 1, #lines do
+		local line = lines[idx].text
+		if line:match("%S") then
+			local lastChar = line:match("(%S)%s*$")
+			local lastIsCode = lastChar ~= nil and not inString[lines[idx].base + #line]
+			kept[#kept + 1] = {
+				text = line,
+				firstChar = line:match("^%s*(.)"),
+				lastChar = lastChar,
+				lastIsCode = lastIsCode,
+			}
+		end
+	end
+
+	-- Join continuation lines.
+	local out = {}
+	local idx = 1
+	while idx <= #kept do
+		local entry = kept[idx]
+		local line = entry.text
+		local lastChar = entry.lastChar
+		local lastIsCode = entry.lastIsCode
+		while idx < #kept do
+			local nextEntry = kept[idx + 1]
+			local firstChar = nextEntry.firstChar
+			-- A line that opens or continues an expression can be joined with
+			-- the next one; a closing bracket can always be pulled up.
+			local closesNext = firstChar == "}" or firstChar == ")" or firstChar == "]"
+			local joinable = lastChar ~= nil and firstChar ~= nil
+				and ((COMPACT_JOIN_END[lastChar] == true
+					and lastIsCode
+					and not (lastChar == "-" and firstChar == "-")
+					and not (lastChar == "+" and firstChar == "+")
+					and not (lastChar == "," and (firstChar == ")" or firstChar == "]" or firstChar == "}")))
+					or closesNext)
+			if joinable then
+				line = line:match("^(.-)%s*$") .. nextEntry.text:match("^%s*(.*)$")
+				lastChar = nextEntry.lastChar
+				lastIsCode = nextEntry.lastIsCode
+				idx = idx + 1
+			else
+				break
+			end
+		end
+		out[#out + 1] = line
+		idx = idx + 1
+	end
+
+	return table.concat(out, "\n")
+end
+
+local compactFixtureInput = 'local t = {\n\talpha = 1,\n\tbeta = 2,\n}\nlocal s = "a + b"\nlocal n = 1 + 2\nlocal c = f(\n\tx,\n\ty\n)\nreturn t, s, n, c\n'
+local compactFixtureOutput = 'local t = {alpha = 1,beta = 2}\nlocal s = "a + b"\nlocal n = 1+2\nlocal c = f(x,y)\nreturn t, s, n, c'
+if compactSource(compactFixtureInput) ~= compactFixtureOutput then
+	io.stderr:write("Bundle byte compactor changed module semantics.\n")
+	io.stderr:write("expected: " .. string.format("%q", compactFixtureOutput) .. "\n")
+	io.stderr:write("actual:   " .. string.format("%q", compactSource(compactFixtureInput)) .. "\n")
+	os.exit(1)
+end
+
 local modules = {}
 local totalBytes = 0
 for _, path in ipairs(listLua("src")) do
@@ -232,7 +455,7 @@ emit("-- Usage:")
 emit("--     " .. loaderCommand.command)
 emit("--")
 for _, mod in ipairs(modules) do
-	emit(string.format("--   %-28s %6d bytes  %s", mod.id, mod.bytes, mod.hash))
+	emit(string.format("-- %s %d", mod.id, mod.bytes))
 end
 emit("")
 emit(string.format("local __VSRBLX_BUILD = %q", buildId))
@@ -240,19 +463,15 @@ emit("local __VSRBLX_MODULES = {}")
 emit("")
 
 for _, mod in ipairs(modules) do
-	emit("-- " .. ("="):rep(74))
 	emit("-- " .. mod.id)
-	emit("-- " .. ("="):rep(74))
 	emit(string.format('__VSRBLX_MODULES[%q] = (function()', mod.id))
-	mod.startLine, mod.endLine = emit(stripCodeIndent(mod.source, true))
+	mod.startLine, mod.endLine = emit(compactSource(stripCodeIndent(mod.source, true)))
 	emit("end)()")
 	emit("")
 end
 
-emit("-- " .. ("="):rep(74))
 emit("-- bootstrap")
-emit("-- " .. ("="):rep(74))
-local bootStart, bootEnd = emit(stripCodeIndent(boot, true))
+local bootStart, bootEnd = emit(compactSource(stripCodeIndent(boot, true)))
 emit("")
 
 local bundleText = table.concat(lines, "\n")

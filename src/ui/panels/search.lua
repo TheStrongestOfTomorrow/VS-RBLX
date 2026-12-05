@@ -18,11 +18,11 @@ return function(env)
 		})
 		P.pad(root, 6, 10, 6, 10)
 
-		P.label(root, {
+		P.sectionTitle(root, {
 			size = UDim2.new(1, 0, 0, 22),
 			text = "SEARCH",
 			bold = true,
-			textSize = 11,
+			textSize = theme.type.caption,
 			color = theme.color.muted,
 			zIndex = 22,
 		})
@@ -58,8 +58,8 @@ return function(env)
 			bg = theme.color.inputBg,
 			text = "Aa",
 			mono = true,
-			textSize = 11,
-			radius = 3,
+			textSize = theme.type.caption,
+			radius = theme.metrics.radius.md,
 			order = 1,
 			zIndex = 23,
 		})
@@ -68,8 +68,8 @@ return function(env)
 			bg = theme.color.inputBg,
 			text = "[ab]",
 			mono = true,
-			textSize = 10,
-			radius = 3,
+			textSize = theme.type.tiny,
+			radius = theme.metrics.radius.md,
 			order = 2,
 			zIndex = 23,
 		})
@@ -80,8 +80,8 @@ return function(env)
 			hoverBg = theme.color.accentHover,
 			color = Color3.fromRGB(255, 255, 255),
 			text = "Replace All",
-			textSize = 11,
-			radius = 3,
+			textSize = theme.type.caption,
+			radius = theme.metrics.radius.md,
 			order = 3,
 			zIndex = 23,
 		})
@@ -90,7 +90,7 @@ return function(env)
 			size = UDim2.new(1, 0, 0, 18),
 			pos = UDim2.fromOffset(0, 114),
 			text = "Type a query to search workspace files.",
-			textSize = 11,
+			textSize = theme.type.caption,
 			color = theme.color.muted,
 			zIndex = 22,
 		})
@@ -123,7 +123,7 @@ return function(env)
 				P.label(resultsScroll, {
 					size = UDim2.new(1, 0, 0, 20),
 					bold = true,
-					textSize = 11,
+					textSize = theme.type.caption,
 					color = theme.color.tabActiveText,
 					text = string.format("▾ %s (%d)", fileGroup.path, #fileGroup.matches),
 					truncate = true,
@@ -140,7 +140,7 @@ return function(env)
 							hoverBg = theme.color.hover,
 							alignX = Enum.TextXAlignment.Left,
 							mono = true,
-							textSize = 11,
+							textSize = theme.type.caption,
 							color = theme.color.sideBarText,
 							text = string.format("  %3d: %s", hit.line, util.trim(hit.lineText)),
 							order = ord,

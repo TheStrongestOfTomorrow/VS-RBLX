@@ -1041,7 +1041,7 @@ check("10. Finale 6A + Finale 6B: Deep LSP-Style IntelliSense Engine & Locked 5-
 	assertEq(#synced, 2, "Fetched 2 open GitHub Issue submissions")
 	assertEq(synced[1].scan.ok, true, "Issue #101 (`emerald-matrix-theme`) verified CLEAN by client scanner")
 	assertEq(synced[2].scan.ok, false, "Issue #102 (webhook exfil) BLOCKED by client scanner")
-	assertEq(H.byName("ExtScanBadge_emerald-matrix-theme").Text, "🛡 CLEAN", "UI rendered `🛡 CLEAN` badge on #101")
+	assertEq(H.byName("ExtScanBadgeText_emerald-matrix-theme").Text, "CLEAN", "UI rendered the `CLEAN` security badge on #101")
 
 	-- Attempting to install blocked Issue #102 fails closed!
 	local okEvilInstall = api.installExtension(synced[2].manifest or maliciousIssueMd)
@@ -1190,7 +1190,9 @@ check("11. Combined Sprint v2A (v2.1 + v2.2): Movable Mobile Window, Draggable P
 		api.openFile(string.format("src/multitab_%d.luau", i))
 	end
 	local allTabsBtn = H.byName("AllOpenTabsBtn")
-	assertTrue(allTabsBtn ~= nil and allTabsBtn.Text:find("▾ ", 1, true) ~= nil, "AllOpenTabsBtn (`▾ N`) mounted in TabBar")
+	local allTabsCount = H.byName("AllTabsCount")
+	assertTrue(allTabsBtn ~= nil and allTabsCount ~= nil and tonumber(allTabsCount.Text) ~= nil,
+		"AllOpenTabsBtn (chevron + tab count) mounted in TabBar")
 	assertTrue(#api.codeStore.tabs >= 5, "Multiple tabs open simultaneously without replacing each other")
 	assertEq(H.byName("ScrollTabsLeftBtn").Visible, true, "Multi-tab `‹` horizontal scroll button active")
 
@@ -2371,8 +2373,13 @@ check("15. Client Validation Kit: checklist model, persistence, tap-target audit
 	-- The status bar keeps the remaining client gates visible.
 	local badge = HV.byName("ClientChecksBadge")
 	assertTrue(badge ~= nil, "Status bar shows the client validation progress badge")
-	assertTrue(badge.Text:find("checks", 1, true) ~= nil, "Client checks badge labels the progress")
-	assertTrue(badge.Text:find("/" .. #checklist.items(), 1, true) ~= nil, "Client checks badge lists the full checklist size")
+	-- The progress entry is an icon plus a label, so the text lives in a child.
+	local badgeText = ""
+	for _, child in ipairs(badge:GetChildren()) do
+		if child:IsA("TextLabel") then badgeText = badgeText .. child.Text end
+	end
+	assertTrue(badgeText:find("checks", 1, true) ~= nil, "Client checks badge labels the progress")
+	assertTrue(badgeText:find("/" .. #checklist.items(), 1, true) ~= nil, "Client checks badge lists the full checklist size")
 
 	-- The smoke runner opens and closes dialogs of its own, so the validation
 	-- modal has to survive a standalone smoke run.
