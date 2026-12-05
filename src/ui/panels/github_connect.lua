@@ -2,6 +2,7 @@
 return function(env)
 	local P = env.require("ui/primitives")
 	local theme = env.require("ui/theme")
+	local icons = env.require("ui/icons")
 	local overlay = env.require("ui/overlay")
 	local config = env.require("runtime/config")
 	local caps = env.require("runtime/caps")
@@ -20,24 +21,25 @@ return function(env)
 			size = UDim2.new(1, -34, 0, 22),
 			text = "GitHub Repository Sync & Executor HTTP Loader",
 			bold = true,
-			textSize = 14,
+			textSize = theme.type.editor,
 			color = theme.color.tabActiveText,
 			zIndex = 232,
 		})
-		P.button(card, {
+		local ghCloseBtn = P.button(card, {
 			size = UDim2.fromOffset(26, 24),
 			pos = UDim2.new(1, -26, 0, 0),
-			text = "✕",
-			radius = 4,
+			text = "",
+			radius = theme.metrics.radius.xs,
 			zIndex = 232,
 			onClick = function() overlay.closeModal() end,
 		})
+		icons.codicon(ghCloseBtn, "close", 14, theme.color.sideBarText, 233)
 
 		P.label(card, {
 			size = UDim2.new(1, 0, 0, 18),
 			pos = UDim2.fromOffset(0, 24),
 			text = "HTTP Transport: " .. tostring(caps.requestName or caps.http) .. "   |   Files persist via writefile / readfile",
-			textSize = 11,
+			textSize = theme.type.caption,
 			color = theme.color.muted,
 			zIndex = 232,
 		})
@@ -46,7 +48,7 @@ return function(env)
 			size = UDim2.new(1, 0, 0, 18),
 			pos = UDim2.fromOffset(0, 50),
 			text = "Clone Repository (owner/repo, owner/repo@branch, or https://github.com/...)",
-			textSize = 12,
+			textSize = theme.type.small,
 			color = theme.color.sideBarText,
 			zIndex = 232,
 		})
@@ -68,7 +70,7 @@ return function(env)
 			color = Color3.fromRGB(255, 255, 255),
 			bold = true,
 			text = "Clone to Disk",
-			radius = 4,
+			radius = theme.metrics.radius.lg,
 			zIndex = 232,
 		})
 
@@ -76,9 +78,9 @@ return function(env)
 			size = UDim2.new(1, -110, 0, 18),
 			pos = UDim2.fromOffset(0, 108),
 			text = cryptoVault.isEncrypted()
-				and (cryptoVault.isUnlocked() and "🔓 Vault Encrypted PAT (Session Unlocked)" or "🔒 Vault Locked — Unlock to use saved PAT")
-				or "Personal Access Token (optional for public; encrypt via 🔐 Vault)",
-			textSize = 11,
+				and (cryptoVault.isUnlocked() and "Vault Encrypted PAT (Session Unlocked)" or "Vault Locked — Unlock to use saved PAT")
+				or "Personal Access Token (optional for public; encrypt via the Vault)",
+			textSize = theme.type.caption,
 			color = cryptoVault.isEncrypted() and (cryptoVault.isUnlocked() and theme.color.good or theme.color.warn) or theme.color.sideBarText,
 			truncate = true,
 			zIndex = 232,
@@ -89,9 +91,9 @@ return function(env)
 			pos = UDim2.new(1, -102, 0, 108),
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.accent,
-			text = cryptoVault.isEncrypted() and (cryptoVault.isUnlocked() and "🔓 Vault Settings" or "🔒 Unlock Vault") or "🔐 Encrypt PAT",
-			textSize = 10,
-			radius = 4,
+			text = cryptoVault.isEncrypted() and (cryptoVault.isUnlocked() and "Vault Settings" or "Unlock Vault") or "Encrypt PAT",
+			textSize = theme.type.tiny,
+			radius = theme.metrics.radius.lg,
 			zIndex = 232,
 			onClick = function()
 				commands.run("vault.open")
@@ -112,8 +114,8 @@ return function(env)
 			pos = UDim2.new(1, -180, 0, 128),
 			bg = theme.color.inputBg,
 			text = "Save & Verify",
-			textSize = 11,
-			radius = 4,
+			textSize = theme.type.caption,
+			radius = theme.metrics.radius.lg,
 			zIndex = 232,
 		})
 		local listReposBtn = P.button(card, {
@@ -122,8 +124,8 @@ return function(env)
 			pos = UDim2.new(1, -86, 0, 128),
 			bg = theme.color.inputBg,
 			text = "My Repos",
-			textSize = 11,
-			radius = 4,
+			textSize = theme.type.caption,
+			radius = theme.metrics.radius.lg,
 			zIndex = 232,
 		})
 
@@ -131,7 +133,7 @@ return function(env)
 			size = UDim2.new(1, 0, 0, 18),
 			pos = UDim2.fromOffset(0, 166),
 			text = "Import Raw URL into Current Workspace",
-			textSize = 11,
+			textSize = theme.type.caption,
 			color = theme.color.sideBarText,
 			zIndex = 232,
 		})
@@ -149,8 +151,8 @@ return function(env)
 			pos = UDim2.new(1, -102, 0, 186),
 			bg = theme.color.inputBg,
 			text = "Fetch File",
-			textSize = 11,
-			radius = 4,
+			textSize = theme.type.caption,
+			radius = theme.metrics.radius.lg,
 			zIndex = 232,
 		})
 
@@ -159,7 +161,7 @@ return function(env)
 			pos = UDim2.fromOffset(0, 218),
 			text = "Ready.",
 			mono = true,
-			textSize = 11,
+			textSize = theme.type.caption,
 			color = theme.color.accent,
 			zIndex = 232,
 		})
@@ -230,9 +232,9 @@ return function(env)
 						hoverBg = theme.color.listActive,
 						alignX = Enum.TextXAlignment.Left,
 						mono = true,
-						textSize = 11,
+						textSize = theme.type.caption,
 						color = theme.color.tabActiveText,
-						text = string.format("  %s %s  [%s]", r.private and "🔒" or "🌐", fullName, tostring(r.defaultBranch or "main")),
+						text = string.format("  %s %s  [%s]", r.private and "(private)" or "(public)", fullName, tostring(r.defaultBranch or "main")),
 						order = idx,
 						zIndex = 233,
 						onClick = function()

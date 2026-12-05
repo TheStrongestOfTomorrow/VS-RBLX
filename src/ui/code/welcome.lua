@@ -33,7 +33,7 @@ return function(env)
 			pos = UDim2.fromOffset(56, 2),
 			text = "Visual Studio Code · Roblox Edition",
 			bold = true,
-			textSize = 22,
+			textSize = theme.type.display,
 			color = theme.color.tabActiveText,
 			zIndex = 16,
 		})
@@ -46,7 +46,7 @@ return function(env)
 				fsx.isBackedByDisk() and "writefile / readfile" or "Virtual Disk",
 				caps.requestName or caps.http
 			),
-			textSize = 12,
+			textSize = theme.type.small,
 			color = theme.color.muted,
 			zIndex = 16,
 		})
@@ -67,7 +67,7 @@ return function(env)
 			size = UDim2.new(1, 0, 0, 20),
 			text = "Start",
 			bold = true,
-			textSize = 14,
+			textSize = theme.type.editor,
 			color = theme.color.tabActiveText,
 			order = 1,
 			zIndex = 16,
@@ -75,11 +75,11 @@ return function(env)
 
 		local START_ACTIONS = {
 			{ label = "+  New Disk File...", cmd = "file.newDiskFile" },
-			{ label = "📂  Switch Local Disk Workspace...", cmd = "workspace.switch" },
-			{ label = "💾  Mount Raw Executor Folder...", cmd = "workspace.mountRaw" },
+			{ label = "Switch Local Disk Workspace...", cmd = "workspace.switch" },
+			{ label = "Mount Raw Executor Folder...", cmd = "workspace.mountRaw" },
 			{ label = "⎇  Clone GitHub Repository...", cmd = "github.clone" },
-			{ label = "🔑  Set GitHub Personal Access Token...", cmd = "github.auth" },
-			{ label = "🎨  Switch Color Theme...", cmd = "workbench.commandPalette" },
+			{ label = "Set GitHub Personal Access Token...", cmd = "github.auth" },
+			{ label = "Switch Color Theme...", cmd = "workbench.commandPalette" },
 		}
 
 		for idx, act in ipairs(START_ACTIONS) do
@@ -88,7 +88,7 @@ return function(env)
 				alignX = Enum.TextXAlignment.Left,
 				text = "  " .. act.label,
 				color = theme.color.accent,
-				radius = 4,
+				radius = theme.metrics.radius.lg,
 				order = idx + 1,
 				zIndex = 16,
 				onClick = function() commands.run(act.cmd) end,
@@ -106,7 +106,7 @@ return function(env)
 			size = UDim2.new(1, 0, 0, 20),
 			text = "Recent Disk Workspaces",
 			bold = true,
-			textSize = 14,
+			textSize = theme.type.editor,
 			color = theme.color.tabActiveText,
 			order = 1,
 			zIndex = 16,
@@ -131,9 +131,9 @@ return function(env)
 						alignX = Enum.TextXAlignment.Left,
 						text = "  VSRBLX/workspaces/" .. wsName,
 						mono = true,
-						textSize = 12,
+						textSize = theme.type.small,
 						color = theme.color.sideBarText,
-						radius = 4,
+						radius = theme.metrics.radius.lg,
 						order = i,
 						zIndex = 17,
 						onClick = function() fsSync.switchWorkspace(wsName) end,

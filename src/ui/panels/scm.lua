@@ -4,6 +4,7 @@
 return function(env)
 	local P = env.require("ui/primitives")
 	local theme = env.require("ui/theme")
+	local icons = env.require("ui/icons")
 	local overlay = env.require("ui/overlay")
 	local codeStore = env.require("runtime/code_store")
 	local gitState = env.require("runtime/git_state")
@@ -22,11 +23,11 @@ return function(env)
 		})
 		P.pad(root, 6, 10, 6, 10)
 
-		P.label(root, {
+		P.sectionTitle(root, {
 			size = UDim2.new(1, 0, 0, 22),
 			text = "SOURCE CONTROL (GITHUB)",
 			bold = true,
-			textSize = 11,
+			textSize = theme.type.caption,
 			color = theme.color.muted,
 			zIndex = 22,
 		})
@@ -34,7 +35,7 @@ return function(env)
 		local repoStatusLbl = P.label(root, {
 			size = UDim2.new(1, 0, 0, 18),
 			pos = UDim2.fromOffset(0, 22),
-			textSize = 11,
+			textSize = theme.type.caption,
 			color = theme.color.accent,
 			text = "No GitHub repository linked",
 			truncate = true,
@@ -49,26 +50,46 @@ return function(env)
 		})
 		P.list(btnRow, Enum.FillDirection.Horizontal, 4, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
 
-		P.button(btnRow, {
+		local connectBtn = P.button(btnRow, {
 			name = "ScmConnectBtn",
-			size = UDim2.fromOffset(74, 24),
+			size = UDim2.fromOffset(88, 24),
 			bg = theme.color.inputBg,
-			hoverBg = theme.color.hover,
-			text = "Clone / PAT",
-			textSize = 11,
-			radius = 4,
+			hoverBg = theme.color.listHover,
+			text = "",
+			textSize = theme.type.caption,
+			radius = theme.metrics.radius.sm,
 			order = 1,
 			zIndex = 23,
 			onClick = function() githubConnect.openModal() end,
 		})
-		P.button(btnRow, {
+		local connectGlyph = P.frame(connectBtn, {
+			name = "Glyph",
+			size = UDim2.fromOffset(14, 14),
+			pos = UDim2.fromOffset(6, 5),
+			zIndex = 24,
+		})
+		icons.codicon(connectGlyph, "cloud", 14, theme.color.sideBarText, 24)
+		P.label(connectBtn, {
+			name = "ConnectLabel",
+			size = UDim2.fromOffset(62, 24),
+			pos = UDim2.fromOffset(24, 0),
+			text = "Clone / PAT",
+			textSize = theme.type.caption,
+			color = theme.color.sideBarText,
+			zIndex = 24,
+		})
+		P.iconTextButton(btnRow, {
 			name = "ScmPullBtn",
-			size = UDim2.fromOffset(52, 24),
+			size = UDim2.fromOffset(64, 24),
 			bg = theme.color.inputBg,
-			hoverBg = theme.color.hover,
-			text = "↻ Pull",
-			textSize = 11,
-			radius = 4,
+			hoverBg = theme.color.listHover,
+			icon = "sync",
+			iconSize = 13,
+			iconInset = 6,
+			color = theme.color.sideBarText,
+			text = "Pull",
+			textSize = theme.type.caption,
+			radius = theme.metrics.radius.sm,
 			order = 2,
 			zIndex = 23,
 			onClick = function()
@@ -85,8 +106,8 @@ return function(env)
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.hover,
 			text = "⎇ Branch",
-			textSize = 11,
-			radius = 4,
+			textSize = theme.type.caption,
+			radius = theme.metrics.radius.lg,
 			order = 3,
 			zIndex = 23,
 			onClick = function()
@@ -102,26 +123,34 @@ return function(env)
 		})
 		P.list(gistRow, Enum.FillDirection.Horizontal, 4, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
 
-		P.button(gistRow, {
+		P.iconTextButton(gistRow, {
 			name = "ImportGistBtn",
-			size = UDim2.fromOffset(96, 22),
+			size = UDim2.fromOffset(106, 22),
 			bg = theme.color.inputBg,
-			hoverBg = theme.color.hover,
-			text = "⬇ Import Gist",
-			textSize = 11,
-			radius = 4,
+			hoverBg = theme.color.listHover,
+			icon = "download",
+			iconSize = 13,
+			iconInset = 6,
+			color = theme.color.sideBarText,
+			text = "Import Gist",
+			textSize = theme.type.caption,
+			radius = theme.metrics.radius.sm,
 			order = 1,
 			zIndex = 23,
 			onClick = function() commands.run("github.importGist") end,
 		})
-		P.button(gistRow, {
+		P.iconTextButton(gistRow, {
 			name = "PublishGistBtn",
-			size = UDim2.fromOffset(102, 22),
+			size = UDim2.fromOffset(112, 22),
 			bg = theme.color.inputBg,
-			hoverBg = theme.color.hover,
-			text = "⬆ Publish Gist",
-			textSize = 11,
-			radius = 4,
+			hoverBg = theme.color.listHover,
+			icon = "upload",
+			iconSize = 13,
+			iconInset = 6,
+			color = theme.color.sideBarText,
+			text = "Publish Gist",
+			textSize = theme.type.caption,
+			radius = theme.metrics.radius.sm,
 			order = 2,
 			zIndex = 23,
 			onClick = function() commands.run("github.publishGist") end,
@@ -135,17 +164,21 @@ return function(env)
 			zIndex = 22,
 		})
 
-		local commitBtn = P.button(root, {
+		local commitBtn, _commitGlyph, commitLabel = P.iconTextButton(root, {
 			name = "CommitAndPushBtn",
 			size = UDim2.new(1, 0, 0, 28),
 			pos = UDim2.fromOffset(0, 132),
 			bg = theme.color.accent,
 			hoverBg = theme.color.accentHover,
 			color = Color3.fromRGB(255, 255, 255),
+			iconColor = Color3.fromRGB(255, 255, 255),
+			icon = "check",
+			iconSize = 14,
+			iconInset = 8,
 			bold = true,
-			text = "✓ Commit & Push to GitHub",
-			textSize = 12,
-			radius = 4,
+			text = "Commit & Push to GitHub",
+			textSize = theme.type.small,
+			radius = theme.metrics.radius.sm,
 			zIndex = 22,
 		})
 
@@ -162,8 +195,8 @@ return function(env)
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.hover,
 			text = "+ Stage All",
-			textSize = 10,
-			radius = 3,
+			textSize = theme.type.tiny,
+			radius = theme.metrics.radius.md,
 			order = 1,
 			zIndex = 23,
 			onClick = function() gitState.stageAll() end,
@@ -174,8 +207,8 @@ return function(env)
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.hover,
 			text = "− Unstage All",
-			textSize = 10,
-			radius = 3,
+			textSize = theme.type.tiny,
+			radius = theme.metrics.radius.md,
 			order = 2,
 			zIndex = 23,
 			onClick = function() gitState.unstageAll() end,
@@ -192,9 +225,9 @@ return function(env)
 		commitBtn.Activated:Connect(function()
 			local msg = msgInput.Text ~= "" and msgInput.Text or "Update from VS-RBLX"
 			task.spawn(function()
-				commitBtn.Text = "Pushing via HTTP..."
+				commitLabel.Text = "Pushing via HTTP..."
 				local res, err = githubSync.commitAndPush(msg)
-				commitBtn.Text = "✓ Commit & Push to GitHub"
+				commitLabel.Text = "Commit & Push to GitHub"
 				if res then
 					msgInput.Text = ""
 					overlay.toast(string.format("Pushed commit %s (%d files)", res.commitSha:sub(1, 7), res.files), "good", 3.5)
@@ -211,7 +244,7 @@ return function(env)
 			P.label(listScroll, {
 				size = UDim2.new(1, 0, 0, 20),
 				bold = true,
-				textSize = 11,
+				textSize = theme.type.caption,
 				color = theme.color.muted,
 				text = string.format("%s (%d)", headerTitle, #items),
 				order = ord,
@@ -231,7 +264,7 @@ return function(env)
 					size = UDim2.new(1, -46, 1, 0),
 					hoverBg = theme.color.hover,
 					alignX = Enum.TextXAlignment.Left,
-					textSize = 11,
+					textSize = theme.type.caption,
 					color = theme.color.sideBarText,
 					text = "  [" .. ch.status .. "] " .. ch.path,
 					zIndex = 24,
@@ -247,7 +280,7 @@ return function(env)
 					pos = UDim2.new(1, -64, 0, 0),
 					text = ch.status,
 					bold = true,
-					textSize = 11,
+					textSize = theme.type.caption,
 					color = badgeCol,
 					alignX = Enum.TextXAlignment.Center,
 					zIndex = 25,
@@ -258,8 +291,8 @@ return function(env)
 					pos = UDim2.new(1, -42, 0, 1),
 					text = isStaged and "−" or "+",
 					bold = true,
-					textSize = 12,
-					radius = 3,
+					textSize = theme.type.small,
+					radius = theme.metrics.radius.md,
 					zIndex = 25,
 					onClick = function()
 						if isStaged then gitState.unstage(ch.path) else gitState.stage(ch.path) end
@@ -269,10 +302,10 @@ return function(env)
 					name = "Discard_" .. ch.path,
 					size = UDim2.fromOffset(20, 20),
 					pos = UDim2.new(1, -20, 0, 1),
-					text = "↺",
-					textSize = 11,
+					text = "",
+					textSize = theme.type.caption,
 					color = theme.color.bad,
-					radius = 3,
+					radius = theme.metrics.radius.md,
 					zIndex = 25,
 					onClick = function()
 						gitState.discardFile(ch.path)
@@ -307,7 +340,7 @@ return function(env)
 				P.label(listScroll, {
 					size = UDim2.new(1, 0, 0, 24),
 					text = "Working tree clean — all disk files match HEAD.",
-					textSize = 11,
+					textSize = theme.type.caption,
 					color = theme.color.muted,
 					order = ord,
 					zIndex = 23,
@@ -319,7 +352,7 @@ return function(env)
 				P.label(listScroll, {
 					size = UDim2.new(1, 0, 0, 22),
 					bold = true,
-					textSize = 11,
+					textSize = theme.type.caption,
 					color = theme.color.muted,
 					text = "COMMIT HISTORY",
 					order = ord,
@@ -331,7 +364,7 @@ return function(env)
 					P.label(listScroll, {
 						size = UDim2.new(1, 0, 0, 19),
 						mono = true,
-						textSize = 11,
+						textSize = theme.type.caption,
 						color = theme.color.sideBarText,
 						text = string.format("● %s  %s (%s)", tostring(c.sha or ""):sub(1, 7), tostring(c.message or ""), tostring(c.time or "")),
 						truncate = true,

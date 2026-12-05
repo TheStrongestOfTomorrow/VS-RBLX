@@ -4,6 +4,7 @@
 return function(env)
 	local P = env.require("ui/primitives")
 	local theme = env.require("ui/theme")
+	local icons = env.require("ui/icons")
 	local util = env.require("runtime/util")
 	local dispose = env.require("runtime/dispose")
 	local colorUtils = env.require("runtime/color_utils")
@@ -38,7 +39,7 @@ return function(env)
 			size = UDim2.fromOffset(244, 212),
 			pos = UDim2.fromOffset(80, 36),
 			bg = theme.color.sideBar,
-			radius = 6,
+			radius = theme.metrics.radius.xxl,
 			border = theme.color.accent,
 			visible = false,
 			active = true,
@@ -51,7 +52,7 @@ return function(env)
 			name = "PickerPreviewSwatch",
 			size = UDim2.fromOffset(22, 22),
 			bg = Color3.fromRGB(curR, curG, curB),
-			radius = 4,
+			radius = theme.metrics.radius.lg,
 			border = theme.color.border,
 			zIndex = 53,
 		})
@@ -61,26 +62,27 @@ return function(env)
 			pos = UDim2.fromOffset(28, 0),
 			mono = true,
 			bold = true,
-			textSize = 11,
+			textSize = theme.type.caption,
 			color = theme.color.tabActiveText,
 			text = "#2296e6",
 			truncate = true,
 			zIndex = 53,
 		})
-		P.button(card, {
+		local closePickerBtn = P.button(card, {
 			name = "ClosePickerBtn",
 			size = UDim2.fromOffset(22, 22),
 			pos = UDim2.new(1, -22, 0, 0),
-			text = "✕",
-			textSize = 11,
+			text = "",
+			textSize = theme.type.caption,
 			color = theme.color.muted,
-			radius = 3,
+			radius = theme.metrics.radius.xs,
 			zIndex = 54,
 			onClick = function()
 				card.Visible = false
 				activeSpec = nil
 			end,
 		})
+		icons.codicon(closePickerBtn, "close", 12, theme.color.muted, 55)
 
 		-- Saturation / Value 2D Canvas (left) + Hue Vertical Strip (right)
 		local svBox = P.frame(card, {
@@ -88,7 +90,7 @@ return function(env)
 			size = UDim2.fromOffset(186, 94),
 			pos = UDim2.fromOffset(0, 28),
 			bg = hsvColor3(curH, 1, 1),
-			radius = 4,
+			radius = theme.metrics.radius.lg,
 			border = theme.color.border,
 			clip = true,
 			active = true,
@@ -112,7 +114,7 @@ return function(env)
 			size = UDim2.fromOffset(10, 10),
 			anchor = Vector2.new(0.5, 0.5),
 			bg = Color3.fromRGB(255, 255, 255),
-			radius = 5,
+			radius = theme.metrics.radius.xl,
 			border = Color3.fromRGB(0, 0, 0),
 			zIndex = 57,
 		})
@@ -122,7 +124,7 @@ return function(env)
 			size = UDim2.fromOffset(24, 94),
 			pos = UDim2.fromOffset(196, 28),
 			bg = theme.color.inputBg,
-			radius = 4,
+			radius = theme.metrics.radius.lg,
 			border = theme.color.border,
 			clip = true,
 			active = true,
@@ -174,8 +176,8 @@ return function(env)
 			color = Color3.fromRGB(255, 255, 255),
 			bold = true,
 			text = "Apply Color",
-			textSize = 11,
-			radius = 4,
+			textSize = theme.type.caption,
+			radius = theme.metrics.radius.lg,
 			zIndex = 54,
 		})
 
@@ -183,7 +185,7 @@ return function(env)
 			size = UDim2.new(1, 0, 0, 16),
 			pos = UDim2.fromOffset(0, 180),
 			mono = true,
-			textSize = 10,
+			textSize = theme.type.tiny,
 			color = theme.color.muted,
 			text = "RGB(34, 150, 230)",
 			zIndex = 53,
@@ -235,7 +237,7 @@ return function(env)
 				bg = Color3.fromRGB(rgb[1], rgb[2], rgb[3]),
 				hoverBg = Color3.fromRGB(rgb[1], rgb[2], rgb[3]),
 				text = "",
-				radius = 3,
+				radius = theme.metrics.radius.md,
 				border = theme.color.border,
 				order = idx,
 				zIndex = 54,

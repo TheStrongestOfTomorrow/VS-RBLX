@@ -2,6 +2,7 @@
 return function(env)
 	local P = env.require("ui/primitives")
 	local theme = env.require("ui/theme")
+	local icons = env.require("ui/icons")
 	local responsive = env.require("ui/responsive")
 	local util = env.require("runtime/util")
 
@@ -111,7 +112,7 @@ return function(env)
 			pos = UDim2.fromOffset(centerX, centerY),
 			anchor = Vector2.new(0.5, 0.5),
 			bg = theme.color.sideBar,
-			radius = 6,
+			radius = theme.metrics.radius.lg,
 			border = theme.color.border,
 			clip = true,
 			active = true,
@@ -153,7 +154,7 @@ return function(env)
 			barThickness = 4,
 			zIndex = 215,
 		})
-		P.corner(card, 4)
+		P.corner(card, theme.metrics.radius.lg)
 		P.stroke(card, theme.color.border, 1)
 		P.pad(card, 4, 4, 4, 4)
 		P.list(card, Enum.FillDirection.Vertical, 0)
@@ -175,9 +176,9 @@ return function(env)
 				local row = P.button(card, {
 					name = "MenuItem_" .. tostring(idx),
 					size = UDim2.new(1, 0, 0, 24),
-					hoverBg = theme.color.listActive,
+					hoverBg = theme.color.listHover,
 					text = "",
-					radius = 3,
+					radius = theme.metrics.radius.xs,
 					order = idx,
 					zIndex = 216,
 					onClick = function()
@@ -185,21 +186,34 @@ return function(env)
 						if item.onClick then item.onClick() end
 					end,
 				})
+				-- Menu entries carry a monochrome codicon instead of an emoji so
+				-- the whole menu stays on one visual system.
+				local labelInset = 10
+				if item.icon then
+					local holder = P.frame(row, {
+						name = "IconHolder",
+						size = UDim2.fromOffset(16, 16),
+						pos = UDim2.fromOffset(8, 4),
+						zIndex = 217,
+					})
+					icons.codicon(holder, item.icon, 16, item.iconColor or theme.color.iconForeground, 217)
+					labelInset = 30
+				end
 				P.label(row, {
-					size = UDim2.new(1, -70, 1, 0),
-					pos = UDim2.fromOffset(10, 0),
+					size = UDim2.new(1, -(labelInset + 76), 1, 0),
+					pos = UDim2.fromOffset(labelInset, 0),
 					text = item.label or "",
-					color = theme.color.sideBarText,
-					textSize = 12,
+					color = item.color or theme.color.foreground,
+					textSize = theme.type.body,
 					zIndex = 217,
 				})
 				if item.shortcut and item.shortcut ~= "" then
 					P.label(row, {
-						size = UDim2.fromOffset(64, 24),
-						pos = UDim2.new(1, -70, 0, 0),
+						size = UDim2.fromOffset(72, 24),
+						pos = UDim2.new(1, -74, 0, 0),
 						text = item.shortcut,
 						color = theme.color.muted,
-						textSize = 11,
+						textSize = theme.type.caption,
 						alignX = Enum.TextXAlignment.Right,
 						zIndex = 217,
 					})
@@ -234,7 +248,7 @@ return function(env)
 			pos = UDim2.fromOffset(centerX, centerY),
 			anchor = Vector2.new(0.5, 0.5),
 			bg = theme.color.sideBar,
-			radius = 6,
+			radius = theme.metrics.radius.lg,
 			border = theme.color.border,
 			active = true,
 			zIndex = 235,
@@ -245,7 +259,7 @@ return function(env)
 			size = UDim2.new(1, 0, 0, 20),
 			text = spec.title or "Input",
 			bold = true,
-			textSize = 14,
+			textSize = theme.type.editor,
 			color = theme.color.tabActiveText,
 			zIndex = 236,
 		})
@@ -255,7 +269,7 @@ return function(env)
 				size = UDim2.new(1, 0, 0, 18),
 				pos = UDim2.fromOffset(0, 22),
 				text = spec.subtitle,
-				textSize = 12,
+				textSize = theme.type.small,
 				color = theme.color.muted,
 				zIndex = 236,
 			})
@@ -289,7 +303,7 @@ return function(env)
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.hover,
 			text = "Cancel",
-			radius = 4,
+			radius = theme.metrics.radius.sm,
 			order = 1,
 			zIndex = 237,
 			onClick = function() M.closeModal() end,
@@ -302,7 +316,7 @@ return function(env)
 			color = Color3.fromRGB(255, 255, 255),
 			bold = true,
 			text = spec.confirmText or "Confirm",
-			radius = 4,
+			radius = theme.metrics.radius.sm,
 			order = 2,
 			zIndex = 237,
 			onClick = function()
@@ -344,7 +358,7 @@ return function(env)
 			pos = UDim2.new(0.5, 0, 0.44, 0),
 			anchor = Vector2.new(0.5, 0.5),
 			bg = theme.color.sideBar,
-			radius = 6,
+			radius = theme.metrics.radius.lg,
 			border = theme.color.border,
 			active = true,
 			zIndex = 235,
@@ -356,7 +370,7 @@ return function(env)
 			size = UDim2.new(1, 0, 0, 22),
 			text = spec.title or "Confirm Action",
 			bold = true,
-			textSize = 13,
+			textSize = theme.type.body,
 			color = theme.color.tabActiveText,
 			truncate = true,
 			zIndex = 236,
@@ -368,7 +382,7 @@ return function(env)
 			pos = UDim2.fromOffset(0, 26),
 			text = spec.message or "",
 			wrap = true,
-			textSize = 12,
+			textSize = theme.type.small,
 			color = theme.color.muted,
 			alignY = Enum.TextYAlignment.Top,
 			zIndex = 236,
@@ -388,7 +402,7 @@ return function(env)
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.hover,
 			text = spec.cancelText or "Cancel",
-			radius = 4,
+			radius = theme.metrics.radius.sm,
 			order = 1,
 			zIndex = 237,
 			onClick = function()
@@ -404,7 +418,7 @@ return function(env)
 				bg = theme.color.inputBg,
 				hoverBg = theme.color.bad,
 				text = spec.secondaryText,
-				radius = 4,
+				radius = theme.metrics.radius.lg,
 				order = 2,
 				zIndex = 237,
 				onClick = function()
@@ -422,7 +436,7 @@ return function(env)
 			color = Color3.fromRGB(255, 255, 255),
 			bold = true,
 			text = spec.primaryText or "Save",
-			radius = 4,
+			radius = theme.metrics.radius.sm,
 			order = 3,
 			zIndex = 237,
 			onClick = function()
@@ -448,14 +462,14 @@ return function(env)
 			name = "Toast",
 			size = UDim2.fromOffset(cardWidth, 44),
 			bg = theme.color.sideBar,
-			radius = 4,
+			radius = theme.metrics.radius.sm,
 			border = theme.color.border,
 			zIndex = 262,
 		})
 		P.frame(card, {
 			size = UDim2.new(0, 4, 1, 0),
 			bg = stripeColor,
-			radius = 2,
+			radius = theme.metrics.radius.xs,
 			zIndex = 263,
 		})
 		P.label(card, {
@@ -463,7 +477,7 @@ return function(env)
 			pos = UDim2.fromOffset(12, 4),
 			text = tostring(message or ""),
 			wrap = true,
-			textSize = 12,
+			textSize = theme.type.small,
 			color = theme.color.sideBarText,
 			zIndex = 263,
 		})

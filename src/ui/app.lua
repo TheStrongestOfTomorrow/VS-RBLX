@@ -334,18 +334,21 @@ return function(env)
 		end)
 
 		-- Floating Zen Mode Exit Pill inside EditorsRegion
-		local zenExitPill = P.button(editorsRegion, {
+		local zenExitPill = P.iconTextButton(editorsRegion, {
 			name = "ZenExitPill",
-			size = UDim2.fromOffset(148, 24),
-			pos = UDim2.new(1, -160, 0, TAB_H + 6),
+			size = UDim2.fromOffset(132, 24),
+			pos = UDim2.new(1, -144, 0, TAB_H + 6),
 			bg = theme.color.sideBar,
 			hoverBg = theme.color.accent,
 			color = theme.color.tabActiveText,
+			icon = "zen",
+			iconSize = 14,
+			iconInset = 8,
+			text = "Zen Mode  •  Exit",
 			bold = true,
-			textSize = 11,
-			text = "✦ Zen Mode  •  Exit",
-			radius = 12,
+			textSize = theme.type.caption,
 			border = theme.color.accent,
+			radius = theme.metrics.radius.sm,
 			visible = false,
 			zIndex = 65,
 			onClick = function()
@@ -621,7 +624,7 @@ return function(env)
 			{ id = "scm", label = "Git" },
 			{ id = "debug", label = "Run" },
 			{ id = "extensions", label = "Ext" },
-			{ id = "settings", label = "⚙" },
+			{ id = "settings", label = "Settings" },
 		}
 		for idx, dSpec in ipairs(DRAWER_TABS) do
 			local db = P.button(drawerNav, {
@@ -632,8 +635,8 @@ return function(env)
 				color = (dSpec.id == activeViewlet) and Color3.fromRGB(255, 255, 255) or theme.color.sideBarText,
 				bold = true,
 				text = dSpec.label,
-				textSize = 11,
-				radius = 5,
+				textSize = theme.type.caption,
+				radius = theme.metrics.radius.xl,
 				order = idx,
 				zIndex = 59,
 				onClick = function()
@@ -651,8 +654,8 @@ return function(env)
 			text = ">_",
 			mono = true,
 			bold = true,
-			textSize = 11,
-			radius = 5,
+			textSize = theme.type.caption,
+			radius = theme.metrics.radius.xl,
 			order = 99,
 			zIndex = 59,
 			onClick = function()
@@ -794,21 +797,21 @@ return function(env)
 			reg("workbench.taskManager", "Inspect / Stop Named Background Tasks...", "Tools", nil, function()
 				local card = overlay.openModal("TaskManagerModal", 480, 380)
 				P.pad(card, 10, 12, 10, 12)
-				P.label(card, { size = UDim2.new(1, -100, 0, 20), text = "NAMED TASKS & OWNED RESOURCES", bold = true, textSize = 11, color = theme.color.tabActiveText, zIndex = 232 })
-				P.button(card, { size = UDim2.fromOffset(82, 24), pos = UDim2.new(1, -82, 0, 0), text = "Stop all", bg = theme.color.bad, textSize = 9, zIndex = 233, onClick = function() taskManager.stopAll(); overlay.toast("Stopped all cancellable named tasks", "info", 2) end })
+				P.label(card, { size = UDim2.new(1, -100, 0, 20), text = "NAMED TASKS & OWNED RESOURCES", bold = true, textSize = theme.type.caption, color = theme.color.tabActiveText, zIndex = 232 })
+				P.button(card, { size = UDim2.fromOffset(82, 24), pos = UDim2.new(1, -82, 0, 0), text = "Stop all", bg = theme.color.bad, textSize = theme.type.micro, zIndex = 233, onClick = function() taskManager.stopAll(); overlay.toast("Stopped all cancellable named tasks", "info", 2) end })
 				local scroll = P.scroll(card, { name = "TaskManagerList", size = UDim2.new(1, 0, 1, -34), pos = UDim2.fromOffset(0, 30), bg = theme.color.editor, barThickness = 4, zIndex = 232 })
 				P.list(scroll, Enum.FillDirection.Vertical, 4)
 				local resources = taskManager.inspectResources(24)
 				for index, taskInfo in ipairs(taskManager.list(16)) do
 					local row = P.frame(scroll, { name = "ManagedTask_" .. tostring(index), size = UDim2.new(1, 0, 0, 38), bg = theme.color.inputBg, order = index, zIndex = 233 })
-					P.label(row, { size = UDim2.new(1, -72, 1, 0), pos = UDim2.fromOffset(5, 0), text = taskInfo.name .. " · " .. taskInfo.status .. " · " .. tostring(taskInfo.resourceCount) .. " owned resource(s)", textSize = 9, color = theme.color.sideBarText, truncate = true, zIndex = 234 })
-					if taskInfo.status == "running" or taskInfo.status == "queued" then P.button(row, { size = UDim2.fromOffset(60, 24), pos = UDim2.new(1, -64, 0.5, -12), text = "Stop", bg = theme.color.bad, textSize = 9, zIndex = 235, onClick = function() taskManager.stop(taskInfo.id); overlay.toast("Task stopped and owned cleanup callbacks run", "info", 2) end }) end
+					P.label(row, { size = UDim2.new(1, -72, 1, 0), pos = UDim2.fromOffset(5, 0), text = taskInfo.name .. " · " .. taskInfo.status .. " · " .. tostring(taskInfo.resourceCount) .. " owned resource(s)", textSize = theme.type.micro, color = theme.color.sideBarText, truncate = true, zIndex = 234 })
+					if taskInfo.status == "running" or taskInfo.status == "queued" then P.button(row, { size = UDim2.fromOffset(60, 24), pos = UDim2.new(1, -64, 0.5, -12), text = "Stop", bg = theme.color.bad, textSize = theme.type.micro, zIndex = 235, onClick = function() taskManager.stop(taskInfo.id); overlay.toast("Task stopped and owned cleanup callbacks run", "info", 2) end }) end
 				end
 				for index, resource in ipairs(resources) do
 					local row = P.frame(scroll, { name = "OwnedResource_" .. tostring(index), size = UDim2.new(1, 0, 0, 24), bg = theme.color.sideBar, order = 16 + index, zIndex = 233 })
-					P.label(row, { size = UDim2.new(1, -8, 1, 0), pos = UDim2.fromOffset(5, 0), text = "↳ " .. resource.taskName .. " owns " .. resource.resource, textSize = 9, color = theme.color.muted, truncate = true, zIndex = 234 })
+					P.label(row, { size = UDim2.new(1, -8, 1, 0), pos = UDim2.fromOffset(5, 0), text = resource.taskName .. " owns " .. resource.resource, textSize = theme.type.micro, color = theme.color.muted, truncate = true, zIndex = 234 })
 				end
-				P.button(card, { size = UDim2.fromOffset(56, 24), pos = UDim2.new(1, -56, 1, -24), text = "Close", textSize = 9, zIndex = 235, onClick = function() overlay.closeModal() end })
+				P.button(card, { size = UDim2.fromOffset(56, 24), pos = UDim2.new(1, -56, 1, -24), text = "Close", textSize = theme.type.micro, zIndex = 235, onClick = function() overlay.closeModal() end })
 				return true
 			end, { "tasks.manage" })
 
@@ -818,7 +821,7 @@ return function(env)
 
 			reg("vault.lock", "Zero-Knowledge Master Vault: Lock Session Now", "Security", nil, function()
 				cryptoVault.lock()
-				overlay.toast("🔒 Master Vault locked (decrypted PAT wiped from RAM)", "good", 2.2)
+				overlay.toast("Master Vault locked (decrypted PAT wiped from RAM)", "good", 2.2)
 				return true
 			end)
 
@@ -1044,14 +1047,14 @@ return function(env)
 			reg("editor.touchCopy", "Touch Copy Selection or Current Line", "Edit", nil, function()
 				local okC, copied = focusedEditor().runAction("copySelectionOrLine")
 				if okC and copied then
-					overlay.toast("📋 Copied to clipboard", "good", 1.6)
+					overlay.toast("Copied to clipboard", "good", 1.6)
 				end
 				return okC, copied
 			end)
 			reg("editor.touchPaste", "Touch Paste Latest Clipboard Entry", "Edit", nil, function()
 				local okP, pasted = focusedEditor().runAction("pasteText")
 				if okP then
-					overlay.toast("📥 Pasted from clipboard", "good", 1.6)
+					overlay.toast("Pasted from clipboard", "good", 1.6)
 				end
 				return okP, pasted
 			end)
@@ -1075,7 +1078,7 @@ return function(env)
 			reg("workspace.createSnapshot", "Create Offline Workspace Snapshot Checkpoint", "Workspace", nil, function(label)
 				local snap, err = tools.snapshots.createSnapshot(label)
 				if snap then
-					overlay.toast(string.format("📸 Saved snapshot: %s (%d files)", snap.label, snap.fileCount), "good", 2.5)
+					overlay.toast(string.format("Saved snapshot: %s (%d files)", snap.label, snap.fileCount), "good", 2.5)
 				else
 					overlay.toast("Snapshot failed: " .. tostring(err), "bad", 3)
 				end
@@ -1095,7 +1098,7 @@ return function(env)
 				for _, s in ipairs(list) do
 					local sid, slbl = s.id, s.label
 					items[#items + 1] = {
-						label = "📸 " .. tostring(slbl),
+						label = tostring(slbl),
 						shortcut = tostring(s.fileCount or 0) .. " files",
 						onClick = function()
 							local res = tools.snapshots.restoreSnapshot(sid)
@@ -1112,7 +1115,7 @@ return function(env)
 			reg("workspace.saveAutoexec", "Save Active Luau Script to Executor autoexec/", "Workspace", nil, function(customName)
 				local res, err = tools.snapshots.saveActiveToAutoexec(customName)
 				if res then
-					overlay.toast("⚡ Saved to " .. tostring(res.path), "good", 2.5)
+					overlay.toast("Saved to " .. tostring(res.path), "good", 2.5)
 				else
 					overlay.toast("autoexec save failed: " .. tostring(err), "bad", 3)
 				end
@@ -1189,7 +1192,7 @@ return function(env)
 					overlay.toast("Extension Hub sync failed: " .. tostring(err), "bad", 3)
 					return nil, err
 				end
-				overlay.toast(string.format("🛡 Scanned %d GitHub Issue extension(s)", #list), "good", 2.4)
+				overlay.toast(string.format("Scanned %d GitHub Issue extension(s)", #list), "good", 2.4)
 				return list
 			end)
 
@@ -1244,7 +1247,7 @@ return function(env)
 				local active = win.setPlayWhileCoding(not win.playWhileCoding)
 				reflowWorkbench()
 				overlay.toast(
-					active and "🎮 Play-While-Coding active (left screen free for gameplay!)" or "Exited Play-While-Coding dock",
+					active and "Play-While-Coding active (left screen free for gameplay!)" or "Exited Play-While-Coding dock",
 					"good",
 					2.5
 				)
@@ -1319,7 +1322,7 @@ return function(env)
 						onClick = function() commands.run("github.createBranch") end,
 					},
 					{
-						label = "↻ Pull Latest Remote Tree",
+						label = "Pull Latest Remote Tree",
 						onClick = function() commands.run("github.pull") end,
 					},
 					{
@@ -1340,7 +1343,7 @@ return function(env)
 						if not seen[bName] then
 							seen[bName] = true
 							menu[#menu + 1] = {
-								label = (bName == curBranch and "✓ ⎇ " or "   ⎇ ") .. bName,
+								label = bName,
 								onClick = function()
 									gitState.branch = bName
 									gitState.saveMeta()
@@ -1568,8 +1571,8 @@ return function(env)
 		local modeSetting = tostring(config.get("mobile.mode", "auto"))
 		if modeSetting == "auto" and responsive.isTouchDevice() and config.get("mobile.promptedOnce", false) ~= true then
 			overlay.confirm({
-				title = "📱 Touch / Mobile Device Detected",
-				message = "Switch to Acode Mobile Mode (☰ slide-over drawer, 42px touch tabs, Quick-Keys symbol bar & Play-While-Coding)? You can switch back anytime via 📱 in the Title Bar.",
+				title = "Touch / Mobile Device Detected",
+				message = "Switch to Acode Mobile Mode (slide-over drawer, 42px touch tabs, Quick-Keys symbol bar & Play-While-Coding)? You can switch back anytime from the Title Bar.",
 				primaryText = "Switch to Mobile Mode",
 				secondaryText = "Keep Desktop Mode",
 				cancelText = "Ask Later",

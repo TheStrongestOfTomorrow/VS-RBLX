@@ -171,7 +171,7 @@ return function(env)
 
 		local function renderInlineEditor(depth, orderCounter)
 			local st = inlineState
-			local indentPx = 8 + depth * 12
+			local indentPx = 8 + depth * theme.metrics.indent
 			local wrap = P.frame(holder, {
 				name = "ExplorerInlineEditor",
 				size = UDim2.new(1, 0, 0, st.error and 44 or 24),
@@ -184,7 +184,7 @@ return function(env)
 				size = UDim2.new(1, -4, 0, 23),
 				pos = UDim2.fromOffset(2, 0),
 				bg = theme.color.listActive,
-				radius = 2,
+				radius = theme.metrics.radius.sm,
 				zIndex = 26,
 			})
 
@@ -208,7 +208,7 @@ return function(env)
 				size = UDim2.new(1, -(boxX + 42), 0, 19),
 				pos = UDim2.fromOffset(boxX, 2),
 				bg = theme.color.inputBg,
-				radius = 2,
+				radius = theme.metrics.radius.sm,
 				zIndex = 27,
 			})
 			local borderStroke = P.stroke(inputContainer, st.error and theme.color.bad or theme.color.inputFocus, 1)
@@ -236,7 +236,7 @@ return function(env)
 				pos = UDim2.fromOffset(boxX + 2, 23),
 				bg = Color3.fromRGB(90, 29, 29),
 				border = theme.color.bad,
-				radius = 2,
+				radius = theme.metrics.radius.sm,
 				visible = st.error ~= nil,
 				zIndex = 30,
 			})
@@ -245,38 +245,35 @@ return function(env)
 				size = UDim2.new(1, -8, 1, 0),
 				pos = UDim2.fromOffset(4, 0),
 				text = st.error or "",
-				textSize = 10,
+				textSize = theme.type.tiny,
 				color = Color3.fromRGB(255, 210, 210),
 				truncate = true,
 				zIndex = 31,
 			})
 
-			P.button(row, {
+			local confirmBtn = P.button(row, {
 				name = "InlineConfirmBtn",
 				size = UDim2.fromOffset(18, 19),
 				pos = UDim2.new(1, -38, 0, 2),
 				bg = theme.color.accent,
 				hoverBg = theme.color.accentHover,
-				color = Color3.fromRGB(255, 255, 255),
-				bold = true,
-				text = "✓",
-				textSize = 11,
-				radius = 2,
+				text = "",
+				radius = theme.metrics.radius.xs,
 				zIndex = 28,
 				onClick = function() commitInline(tb.Text) end,
 			})
-			P.button(row, {
+			icons.codicon(confirmBtn, "check", 14, theme.color.statusBarText, 29)
+			local cancelBtn = P.button(row, {
 				name = "InlineCancelBtn",
 				size = UDim2.fromOffset(18, 19),
 				pos = UDim2.new(1, -19, 0, 2),
 				hoverBg = theme.color.hover,
-				color = theme.color.muted,
-				text = "✕",
-				textSize = 10,
-				radius = 2,
+				text = "",
+				radius = theme.metrics.radius.xs,
 				zIndex = 28,
 				onClick = function() cancelInline() end,
 			})
+			icons.codicon(cancelBtn, "close", 12, theme.color.muted, 29)
 
 			tb:GetPropertyChangedSignal("Text"):Connect(function()
 				st.value = tb.Text
@@ -354,27 +351,26 @@ return function(env)
 							end,
 						})
 
-						local indentPx = 8 + depth * 12
+						local indentPx = 8 + depth * theme.metrics.indent
 						if entry.isDir then
-							P.label(row, {
-								size = UDim2.fromOffset(12, ROW_H),
-								pos = UDim2.fromOffset(indentPx, 0),
-								text = isOpenFolder and "▾" or "▸",
-								textSize = 11,
-								color = theme.color.muted,
+							local chevron = P.frame(row, {
+								name = "Chevron",
+								size = UDim2.fromOffset(16, 16),
+								pos = UDim2.fromOffset(indentPx, math.floor((ROW_H - 16) * 0.5)),
 								zIndex = 24,
 							})
+							icons.codicon(chevron, isOpenFolder and "chevronDown" or "chevronRight", 16, theme.color.iconMuted, 25)
 						end
 
 						local badge = icons.fileBadge(row, entry.path, entry.isDir, 24, isOpenFolder)
-						badge.Position = UDim2.fromOffset(indentPx + (entry.isDir and 13 or 4), math.floor((ROW_H - 16) * 0.5))
+						badge.Position = UDim2.fromOffset(indentPx + (entry.isDir and 16 or 4), math.floor((ROW_H - 16) * 0.5))
 
-						local nameX = indentPx + (entry.isDir and 33 or 27)
+						local nameX = indentPx + (entry.isDir and 36 or 28)
 						P.label(row, {
 							size = UDim2.new(1, -(nameX + 8), 1, 0),
 							pos = UDim2.fromOffset(nameX, 0),
 							text = entry.name,
-							textSize = 12,
+							textSize = theme.type.body,
 							color = isSelected and theme.color.tabActiveText or theme.color.sideBarText,
 							truncate = true,
 							zIndex = 24,

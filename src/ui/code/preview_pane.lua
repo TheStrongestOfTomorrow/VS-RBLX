@@ -9,6 +9,7 @@
 return function(env)
 	local P = env.require("ui/primitives")
 	local theme = env.require("ui/theme")
+	local icons = env.require("ui/icons")
 	local overlay = env.require("ui/overlay")
 	local util = env.require("runtime/util")
 	local config = env.require("runtime/config")
@@ -59,7 +60,7 @@ return function(env)
 			pos = UDim2.fromOffset(12, 0),
 			text = "◫ LIVE PREVIEW",
 			bold = true,
-			textSize = 11,
+			textSize = theme.type.caption,
 			color = theme.color.tabActiveText,
 			truncate = true,
 			zIndex = 22,
@@ -80,8 +81,8 @@ return function(env)
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.hover,
 			text = "↻ Sync",
-			textSize = 11,
-			radius = 4,
+			textSize = theme.type.caption,
+			radius = theme.metrics.radius.lg,
 			order = 1,
 			zIndex = 23,
 			onClick = function()
@@ -89,20 +90,21 @@ return function(env)
 			end,
 		})
 
-		P.button(btnRow, {
+		local closePreviewBtn = P.button(btnRow, {
 			name = "ClosePreviewBtn",
 			size = UDim2.fromOffset(28, 24),
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.bad,
-			text = "✕",
-			textSize = 11,
-			radius = 4,
+			text = "",
+			textSize = theme.type.caption,
+			radius = theme.metrics.radius.xs,
 			order = 2,
 			zIndex = 23,
 			onClick = function()
 				if callbacks.onClose then callbacks.onClose() end
 			end,
 		})
+		icons.codicon(closePreviewBtn, "close", 14, theme.color.sideBarText, 24)
 
 		local scroll = P.scroll(root, {
 			name = "PreviewScrollSurface",
@@ -154,7 +156,7 @@ return function(env)
 				name = "HtmlPreviewSurface",
 				size = UDim2.new(1, 0, 0, 0),
 				bg = canvasBg,
-				radius = 6,
+				radius = theme.metrics.radius.xxl,
 				border = theme.color.border,
 				order = 1,
 				zIndex = 17,
@@ -167,7 +169,7 @@ return function(env)
 			local urlBar = P.frame(browserCard, {
 				size = UDim2.new(1, 0, 0, 24),
 				bg = Color3.fromRGB(30, 34, 42),
-				radius = 4,
+				radius = theme.metrics.radius.lg,
 				order = 0,
 				zIndex = 18,
 			})
@@ -175,9 +177,9 @@ return function(env)
 				size = UDim2.new(1, -16, 1, 0),
 				pos = UDim2.fromOffset(8, 0),
 				mono = true,
-				textSize = 11,
+				textSize = theme.type.caption,
 				color = Color3.fromRGB(190, 205, 230),
-				text = string.format("🌐 %s  —  local://%s%s", parsed.title, doc.path ~= "" and doc.path or doc.title, sheetInfo),
+				text = string.format("%s  —  local://%s%s", parsed.title, doc.path ~= "" and doc.path or doc.title, sheetInfo),
 				truncate = true,
 				zIndex = 19,
 			})
@@ -300,9 +302,9 @@ return function(env)
 						hoverBg = theme.color.accentHover,
 						color = Color3.fromRGB(255, 255, 255),
 						bold = true,
-						text = "🌐 Preview Applied to " .. fPath,
-						textSize = 11,
-						radius = 4,
+						text = "Preview Applied to " .. fPath,
+						textSize = theme.type.caption,
+						radius = theme.metrics.radius.lg,
 						order = 0,
 						zIndex = 18,
 						onClick = function()
@@ -320,7 +322,7 @@ return function(env)
 					name = "CssSwatchGrid",
 					size = UDim2.new(1, 0, 0, 56),
 					bg = theme.color.sideBar,
-					radius = 5,
+					radius = theme.metrics.radius.xl,
 					border = theme.color.border,
 					order = 1,
 					zIndex = 17,
@@ -330,7 +332,7 @@ return function(env)
 					size = UDim2.new(1, 0, 0, 14),
 					text = "COLOR PALETTE (" .. tostring(#parsed.swatches) .. ")",
 					bold = true,
-					textSize = 10,
+					textSize = theme.type.tiny,
 					color = theme.color.muted,
 					zIndex = 18,
 				})
@@ -345,7 +347,7 @@ return function(env)
 						local chip = P.frame(swRow, {
 							size = UDim2.fromOffset(74, 22),
 							bg = sw.color3,
-							radius = 4,
+							radius = theme.metrics.radius.lg,
 							border = theme.color.border,
 							order = idx,
 							zIndex = 19,
@@ -355,7 +357,7 @@ return function(env)
 							text = sw.hex,
 							mono = true,
 							bold = true,
-							textSize = 10,
+							textSize = theme.type.tiny,
 							color = Color3.fromRGB(255, 255, 255),
 							alignX = Enum.TextXAlignment.Center,
 							zIndex = 20,
@@ -371,7 +373,7 @@ return function(env)
 					name = "CssRuleCard_" .. tostring(idx),
 					size = UDim2.new(1, 0, 0, 54),
 					bg = bgCol,
-					radius = 6,
+					radius = theme.metrics.radius.xxl,
 					border = theme.color.border,
 					order = idx + 2,
 					zIndex = 17,
@@ -381,7 +383,7 @@ return function(env)
 					size = UDim2.new(1, 0, 0, 18),
 					mono = true,
 					bold = true,
-					textSize = 12,
+					textSize = theme.type.small,
 					color = fgCol,
 					text = rule.selector,
 					zIndex = 18,
@@ -395,7 +397,7 @@ return function(env)
 					size = UDim2.new(1, 0, 0, 20),
 					pos = UDim2.fromOffset(0, 20),
 					mono = true,
-					textSize = 10,
+					textSize = theme.type.tiny,
 					color = fgCol,
 					text = table.concat(summary, "; "),
 					truncate = true,
@@ -451,7 +453,7 @@ return function(env)
 						name = "MdCodeFence_" .. tostring(idx),
 						size = UDim2.new(1, 0, 0, math.max(32, #scan.lines * 17 + 16)),
 						bg = theme.color.sideBar,
-						radius = 5,
+						radius = theme.metrics.radius.xl,
 						border = theme.color.border,
 						order = idx,
 						zIndex = 17,
@@ -461,7 +463,7 @@ return function(env)
 						size = UDim2.fromScale(1, 1),
 						mono = true,
 						rich = true,
-						textSize = 12,
+						textSize = theme.type.small,
 						color = theme.color.editorText,
 						alignY = Enum.TextYAlignment.Top,
 						wrap = true,
@@ -472,7 +474,7 @@ return function(env)
 					local qFrame = P.frame(scroll, {
 						size = UDim2.new(1, 0, 0, 26),
 						bg = theme.color.inputBg,
-						radius = 3,
+						radius = theme.metrics.radius.md,
 						order = idx,
 						zIndex = 17,
 					})
@@ -485,7 +487,7 @@ return function(env)
 						size = UDim2.new(1, -16, 1, 0),
 						pos = UDim2.fromOffset(12, 0),
 						rich = true,
-						textSize = 12,
+						textSize = theme.type.small,
 						color = theme.color.muted,
 						text = previewEngine.inlineMarkdownRich(b.text),
 						wrap = true,
@@ -494,14 +496,14 @@ return function(env)
 				elseif b.kind == "task" or b.kind == "bullet" or b.kind == "numbered" then
 					local prefix = "•  "
 					if b.kind == "task" then
-						prefix = b.checked and "☑  " or "☐  "
+						prefix = b.checked and "[x]  " or "[ ]  "
 					elseif b.kind == "numbered" then
 						prefix = tostring(b.num) .. ".  "
 					end
 					local lbl = P.label(scroll, {
 						size = UDim2.new(1, 0, 0, 20),
 						rich = true,
-						textSize = 13,
+						textSize = theme.type.body,
 						color = (b.kind == "task" and b.checked) and theme.color.good or theme.color.editorText,
 						text = prefix .. previewEngine.inlineMarkdownRich(b.text),
 						wrap = true,
@@ -514,7 +516,7 @@ return function(env)
 						name = "MdTable_" .. tostring(idx),
 						size = UDim2.new(1, 0, 0, #b.rows * 24 + 4),
 						bg = theme.color.sideBar,
-						radius = 4,
+						radius = theme.metrics.radius.lg,
 						border = theme.color.border,
 						order = idx,
 						zIndex = 17,
@@ -533,7 +535,7 @@ return function(env)
 								size = UDim2.new(colW, -8, 1, 0),
 								pos = UDim2.new(colW * (ci - 1), 6, 0, 0),
 								bold = (ri == 1),
-								textSize = 11,
+								textSize = theme.type.caption,
 								color = ri == 1 and theme.color.tabActiveText or theme.color.editorText,
 								text = cellTxt,
 								truncate = true,
@@ -545,7 +547,7 @@ return function(env)
 					local pLbl = P.label(scroll, {
 						size = UDim2.new(1, 0, 0, 0),
 						rich = true,
-						textSize = 13,
+						textSize = theme.type.body,
 						color = theme.color.editorText,
 						text = previewEngine.inlineMarkdownRich(b.text),
 						wrap = true,
@@ -565,7 +567,7 @@ return function(env)
 					name = "PreviewSyntaxErrorCard",
 					size = UDim2.new(1, 0, 0, 52),
 					bg = theme.color.diffRemoveBg,
-					radius = 5,
+					radius = theme.metrics.radius.xl,
 					border = theme.color.bad,
 					order = 1,
 					zIndex = 17,
@@ -574,7 +576,7 @@ return function(env)
 				P.label(errCard, {
 					size = UDim2.fromScale(1, 1),
 					mono = true,
-					textSize = 12,
+					textSize = theme.type.small,
 					color = theme.color.bad,
 					wrap = true,
 					text = "⊗ Parse Error: " .. tostring(parsed.error),
@@ -597,7 +599,7 @@ return function(env)
 						alignX = Enum.TextXAlignment.Left,
 						mono = true,
 						bold = true,
-						textSize = 12,
+						textSize = theme.type.small,
 						color = theme.color.accent,
 						text = string.format(
 							"%s%s %s  (%d items)",
@@ -628,7 +630,7 @@ return function(env)
 						size = UDim2.new(1, 0, 0, 19),
 						mono = true,
 						rich = true,
-						textSize = 12,
+						textSize = theme.type.small,
 						color = theme.color.editorText,
 						text = string.format(
 							'%s<font color="#9cdcfe">%s</font>: <font color="%s">%s</font>',
@@ -656,7 +658,7 @@ return function(env)
 					size = UDim2.new(1, 0, 0, 26),
 					text = "Write CREATE TABLE, INSERT INTO, or SELECT statements to preview tabular results live.",
 					color = theme.color.muted,
-					textSize = 12,
+					textSize = theme.type.small,
 					wrap = true,
 					order = 1,
 					zIndex = 17,
@@ -670,7 +672,7 @@ return function(env)
 					name = "SqlResultGrid_" .. tostring(idx),
 					size = UDim2.new(1, 0, 0, cardH),
 					bg = theme.color.sideBar,
-					radius = 5,
+					radius = theme.metrics.radius.xl,
 					border = theme.color.border,
 					order = idx,
 					zIndex = 17,
@@ -679,7 +681,7 @@ return function(env)
 					size = UDim2.new(1, -16, 0, 24),
 					pos = UDim2.fromOffset(8, 2),
 					bold = true,
-					textSize = 11,
+					textSize = theme.type.caption,
 					color = theme.color.accent,
 					text = string.format("%s  (%d rows)", set.title, #set.rows),
 					truncate = true,
@@ -708,7 +710,7 @@ return function(env)
 						pos = UDim2.new(colW * (ci - 1), 6, 0, 0),
 						mono = true,
 						bold = true,
-						textSize = 11,
+						textSize = theme.type.caption,
 						color = theme.color.tabActiveText,
 						text = tostring(cName),
 						truncate = true,
@@ -728,7 +730,7 @@ return function(env)
 							size = UDim2.new(colW, -6, 1, 0),
 							pos = UDim2.new(colW * (ci - 1), 6, 0, 0),
 							mono = true,
-							textSize = 11,
+							textSize = theme.type.caption,
 							color = theme.color.editorText,
 							text = tostring(rData[cName] ~= nil and rData[cName] or "NULL"),
 							truncate = true,
@@ -747,7 +749,7 @@ return function(env)
 				name = "ScriptEvalOutputCard",
 				size = UDim2.new(1, 0, 0, math.max(54, #res.output * 19 + 34)),
 				bg = theme.color.sideBar,
-				radius = 5,
+				radius = theme.metrics.radius.xl,
 				border = theme.color.border,
 				order = 1,
 				zIndex = 17,
@@ -756,9 +758,9 @@ return function(env)
 			P.label(outCard, {
 				size = UDim2.new(1, 0, 0, 18),
 				bold = true,
-				textSize = 10,
+				textSize = theme.type.tiny,
 				color = theme.color.good,
-				text = "▶ STDOUT PREVIEW (" .. tostring(#res.output) .. " line(s))",
+				text = "STDOUT PREVIEW (" .. tostring(#res.output) .. " line(s))",
 				zIndex = 18,
 			})
 			local outText = #res.output > 0
@@ -768,7 +770,7 @@ return function(env)
 				size = UDim2.new(1, 0, 1, -20),
 				pos = UDim2.fromOffset(0, 20),
 				mono = true,
-				textSize = 12,
+				textSize = theme.type.small,
 				color = #res.output > 0 and theme.color.editorText or theme.color.muted,
 				alignY = Enum.TextYAlignment.Top,
 				wrap = true,
@@ -781,7 +783,7 @@ return function(env)
 					name = "ScriptEvalVarsCard",
 					size = UDim2.new(1, 0, 0, #res.variables * 20 + 30),
 					bg = theme.color.sideBar,
-					radius = 5,
+					radius = theme.metrics.radius.xl,
 					border = theme.color.border,
 					order = 2,
 					zIndex = 17,
@@ -790,7 +792,7 @@ return function(env)
 				P.label(varCard, {
 					size = UDim2.new(1, 0, 0, 18),
 					bold = true,
-					textSize = 10,
+					textSize = theme.type.tiny,
 					color = theme.color.accent,
 					text = "EVALUATED VARIABLES",
 					zIndex = 18,
@@ -800,7 +802,7 @@ return function(env)
 						size = UDim2.new(1, 0, 0, 19),
 						pos = UDim2.fromOffset(0, 18 + (vi - 1) * 19),
 						mono = true,
-						textSize = 12,
+						textSize = theme.type.small,
 						color = theme.color.editorText,
 						text = string.format("%s = %s", kv.name, kv.value),
 						truncate = true,
