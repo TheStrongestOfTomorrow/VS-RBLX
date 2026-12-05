@@ -8,6 +8,7 @@ package.path = "./?.lua;./?/init.lua;test/?.lua;test/mock/?.lua;" .. package.pat
 
 local mockEnv = require("env")
 local json = require("json")
+local luau = require("luau")
 
 local passed = 0
 local failed = 0
@@ -2553,6 +2554,52 @@ check("17. In-Client Interaction Smoke Runner: viewlets, panels, dialogs, UAI pr
 	assertTrue(smokeModule.summarize(report):find("interaction checks passed", 1, true) ~= nil, "Smoke summary is human readable")
 
 	smokeApi.destroy()
+end)
+
+check("18. Canonical Loader Command: published copies in sync and paste-safe", function()
+	local spec = dofile("tools/loader_command.lua")
+
+	local function parses(source)
+		local fn = luau.load(source, "loader_command.lua", { entry = true })
+		return fn ~= nil
+	end
+
+	assertTrue(type(spec.command) == "string" and spec.command:find("loadstring(game:HttpGet(", 1, true) ~= nil,
+		"Canonical loader command is published as a single loadstring/game:HttpGet call")
+	assertTrue(spec.command:sub(-2) == "--", "Canonical loader command keeps its trailing paste guard")
+	assertTrue(parses(spec.command), "Canonical loader command parses")
+
+	-- The reported client failure was a stray character appended to the pasted line.
+	for _, extra in ipairs({ '"', "'", ")", ";", " ", "x", "\\" }) do
+		assertTrue(parses(spec.command .. extra),
+			"Canonical loader command survives an appended " .. string.format("%q", extra))
+	end
+
+	-- Without the guard the same mangling is exactly the reported failure.
+	assertTrue(not parses(spec.bare .. '"'),
+		"Unguarded command reproduces the reported client parse failure")
+
+	for _, path in ipairs({ "README.md", "AGENTS.md", "init.lua", "dist/vsrblx.lua", "dist/vsrblx.localscript.lua" }) do
+		local fh = io.open(path, "rb")
+		assertTrue(fh ~= nil, path .. " is readable for the loader command check")
+		local body = fh:read("*a")
+		fh:close()
+		assertTrue(body:find(spec.command, 1, true) ~= nil, path .. " publishes the canonical loader command")
+	end
+
+	-- The published command text itself -- paste guard included -- must still boot the
+	-- workbench and mount the window.
+	local bootEnv = mockEnv.new({ width = 1280, height = 800 })
+	bootEnv.onHttp(function(_req, url)
+		if url == spec.url then
+			return { StatusCode = 200, Body = bundleSource }
+		end
+	end)
+	local bootChunk = assert(bootEnv.sandbox.loadstring("return " .. spec.command, "@published-loader"))
+	local bootOk, bootResult = pcall(bootChunk)
+	assertTrue(bootOk and type(bootResult) == "table", "Published loader command boots cleanly: " .. tostring(bootResult))
+	assertEq(bootResult.version, "1.0.0", "Published loader command returns the SDK handle")
+	assertTrue(bootEnv.byName("VSCodeWindow") ~= nil, "Published loader command mounts the VS-RBLX window")
 end)
 
 io.write(string.format("\nTest Summary: %d passed, %d failed\n", passed, failed))

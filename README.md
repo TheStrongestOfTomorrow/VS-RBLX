@@ -20,15 +20,29 @@
 Paste and execute in any Roblox executor:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/TheStrongestOfTomorrow/VS-RBLX/main/dist/vsrblx.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/TheStrongestOfTomorrow/VS-RBLX/main/dist/vsrblx.lua"))()--
 ```
+
+The trailing `--` is a paste guard, not a typo. It opens a line comment, so whatever your
+executor console appends to the pasted line — executor consoles often add a closing `"`
+for you — is ignored instead of breaking the command. Copy the whole line, including the
+trailing `--`.
+
+> **Troubleshooting — `Expected identifier when parsing expression, got malformed string`**
+> That error comes from the *client*, before any VS-RBLX code runs: a stray or unmatched
+> `"` left the URL literal unterminated, so the paste was rejected while parsing. Copy the
+> loader line again (the trailing `--` is what makes it survive a console that edits your
+> paste), or type it by hand. The published artifact itself is verified: the exact bytes
+> served from `raw.githubusercontent.com` are byte-identical to the bundled `dist/vsrblx.lua`
+> and compile cleanly with the official Luau compiler. See
+> [`docs/LOADER.md`](docs/LOADER.md) for the full diagnosis.
 
 ### Programmatic SDK (`getgenv().VSRBLX`)
 
 Executing the loader also returns the IDE handle and stores it on `getgenv().VSRBLX`:
 
 ```lua
-local ide = loadstring(game:HttpGet("https://raw.githubusercontent.com/TheStrongestOfTomorrow/VS-RBLX/main/dist/vsrblx.lua"))()
+local ide = loadstring(game:HttpGet("https://raw.githubusercontent.com/TheStrongestOfTomorrow/VS-RBLX/main/dist/vsrblx.lua"))()--
 
 -- Read & write files on local executor disk (VSRBLX/workspaces/default/...)
 ide.writeFile("src/combat.luau", "print('Hello from local disk!')\n")
@@ -181,10 +195,14 @@ luajit test/check.lua
 # 2. Bundle all modules into dist/vsrblx.lua & dist/vsrblx.localscript.lua
 luajit tools/bundle.lua
 
-# 3. Run the end-to-end headless UI, Disk FS, Vault, AI Agent, CDN Hub & Window test suite
+# 3. Check the canonical loader command: published copies in sync and paste-safe
+#    (set LUAU_COMPILE=/path/to/luau-compile to also assert the exact Luau diagnostics)
+luajit tools/check_loader.lua
+
+# 4. Run the end-to-end headless UI, Disk FS, Vault, AI Agent, CDN Hub & Window test suite
 luajit test/run.lua
 
-# 4. Validate community submissions, owner-authored version issues, and registry resolution
+# 5. Validate community submissions, owner-authored version issues, and registry resolution
 node .github/scripts/validate_extension_issue.js --self-test
 node .github/scripts/validate_extension_version.js --self-test
 node .github/scripts/build_extension_registry.js --self-test

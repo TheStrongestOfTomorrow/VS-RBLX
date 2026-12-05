@@ -6,7 +6,12 @@
 -- this bootstrap in `dist/vsrblx.lua`, so `__VSRBLX_MODULES` is bound directly as a
 -- lexical local inside the single-file bundle:
 --
---     loadstring(game:HttpGet("https://raw.githubusercontent.com/TheStrongestOfTomorrow/VS-RBLX/main/dist/vsrblx.lua"))()
+--     loadstring(game:HttpGet("https://raw.githubusercontent.com/TheStrongestOfTomorrow/VS-RBLX/main/dist/vsrblx.lua"))()--
+--
+-- The trailing `--` is a paste guard: it is a line comment, so anything an executor
+-- console appends to the pasted line (commonly a stray closing quote) is ignored
+-- instead of leaving the URL literal unterminated and failing the parse before this
+-- bundle ever runs. See `tools/loader_command.lua` and `docs/LOADER.md`.
 
 local MODULES = __VSRBLX_MODULES
 local isDevFallback = false

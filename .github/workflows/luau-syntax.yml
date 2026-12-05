@@ -5,6 +5,9 @@ on:
     paths:
       - "src/**/*.lua"
       - "init.lua"
+      - "tools/**/*.lua"
+      - "README.md"
+      - "AGENTS.md"
       - "dist/vsrblx.lua"
       - "dist/vsrblx.localscript.lua"
       - ".github/workflows/luau-syntax.yml"
@@ -12,6 +15,9 @@ on:
     paths:
       - "src/**/*.lua"
       - "init.lua"
+      - "tools/**/*.lua"
+      - "README.md"
+      - "AGENTS.md"
       - "dist/vsrblx.lua"
       - "dist/vsrblx.localscript.lua"
       - ".github/workflows/luau-syntax.yml"
@@ -41,7 +47,20 @@ jobs:
           set -euo pipefail
           while IFS= read -r -d '' file; do
             /tmp/luau/luau-compile "$file" >/dev/null
-          done < <(find src -type f -name '*.lua' -print0)
+          done < <(find src tools -type f -name '*.lua' -print0)
           /tmp/luau/luau-compile init.lua >/dev/null
           /tmp/luau/luau-compile dist/vsrblx.lua >/dev/null
           /tmp/luau/luau-compile dist/vsrblx.localscript.lua >/dev/null
+
+      - name: Compile the canonical loader command and verify paste safety
+        run: |
+          set -euo pipefail
+          command=$(grep -m1 '^loadstring(game:HttpGet(' README.md)
+          test -n "$command"
+          printf '%s\n' "$command" > /tmp/loader_command.lua
+          /tmp/luau/luau-compile /tmp/loader_command.lua >/dev/null
+          # Reported client failure: the executor console appended a stray character
+          # to the pasted line, leaving the URL literal unterminated. The trailing
+          # paste guard must keep the command parseable.
+          printf '%s"\n' "$command" > /tmp/loader_command_pasted.lua
+          /tmp/luau/luau-compile /tmp/loader_command_pasted.lua >/dev/null
