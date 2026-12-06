@@ -57,9 +57,9 @@ return function(env)
 			size = UDim2.fromOffset(20, 24),
 			text = "‹",
 			bold = true,
-			textSize = 14,
+			textSize = theme.type.editor,
 			color = theme.color.muted,
-			radius = 4,
+			radius = theme.metrics.radius.lg,
 			order = -4,
 			zIndex = 23,
 			onClick = function()
@@ -73,9 +73,9 @@ return function(env)
 			size = UDim2.fromOffset(20, 24),
 			text = "›",
 			bold = true,
-			textSize = 14,
+			textSize = theme.type.editor,
 			color = theme.color.muted,
-			radius = 4,
+			radius = theme.metrics.radius.lg,
 			order = -3,
 			zIndex = 23,
 			onClick = function()
@@ -89,9 +89,9 @@ return function(env)
 			size = UDim2.fromOffset(22, 24),
 			text = "+",
 			bold = true,
-			textSize = 13,
+			textSize = theme.type.body,
 			color = theme.color.tabActiveText,
-			radius = 4,
+			radius = theme.metrics.radius.lg,
 			order = -2,
 			zIndex = 23,
 			onClick = function()
@@ -103,24 +103,24 @@ return function(env)
 			name = "AllOpenTabsBtn",
 			size = UDim2.fromOffset(36, 24),
 			bg = theme.color.inputBg,
-			hoverBg = theme.color.hover,
-			text = "▾ 1",
+			hoverBg = theme.color.listHover,
+			text = "",
 			mono = true,
 			bold = true,
-			textSize = 10,
+			textSize = theme.type.tiny,
 			color = theme.color.tabActiveText,
-			radius = 4,
+			radius = theme.metrics.radius.xs,
 			order = -1,
 			zIndex = 23,
 			onClick = function()
 				local items = {
-					{ label = "＋ New Untitled Tab", shortcut = "Ctrl+N", onClick = function() commands.run("file.newUntitled") end },
+					{ label = "New Untitled Tab", shortcut = "Ctrl+N", onClick = function() commands.run("file.newUntitled") end },
 					{ separator = true },
 				}
 				local curActive = codeStore.active(pane)
 				local curId = curActive and curActive.id or nil
 				for idx, d in ipairs(codeStore.tabs) do
-					local prefix = (d.id == curId) and "● " or "   "
+					local prefix = (d.id == curId) and "• " or "   "
 					local dirtySuffix = d.dirty and " *" or ""
 					items[#items + 1] = {
 						label = string.format("%s%d. %s%s", prefix, idx, d.title, dirtySuffix),
@@ -138,18 +138,40 @@ return function(env)
 			end,
 		})
 		allTabsBtn.BackgroundTransparency = 0.25
+		local allTabsChevron = P.frame(allTabsBtn, {
+			name = "AllTabsChevron",
+			size = UDim2.fromOffset(12, 12),
+			pos = UDim2.fromOffset(4, 6),
+			zIndex = 24,
+		})
+		icons.codicon(allTabsChevron, "chevronDown", 12, theme.color.tabActiveText, 24)
+		local allTabsCount = P.label(allTabsBtn, {
+			name = "AllTabsCount",
+			size = UDim2.fromOffset(16, 24),
+			pos = UDim2.fromOffset(18, 0),
+			text = "1",
+			mono = true,
+			bold = true,
+			textSize = theme.type.tiny,
+			color = theme.color.tabActiveText,
+			zIndex = 24,
+		})
 
 		-- Language-gated Live Split Preview button (strictly hidden on non-previewable languages!)
-		local previewBtn = P.button(actionsBar, {
+		local previewBtn = P.iconTextButton(actionsBar, {
 			name = "OpenPreviewBtn_" .. pane,
-			size = UDim2.fromOffset(66, 26),
+			size = UDim2.fromOffset(78, 26),
 			bg = theme.color.accent,
 			hoverBg = theme.color.accentHover,
 			color = Color3.fromRGB(255, 255, 255),
+			iconColor = Color3.fromRGB(255, 255, 255),
+			icon = "split",
+			iconSize = 14,
+			iconInset = 6,
 			bold = true,
-			text = "◫ Preview",
-			textSize = 11,
-			radius = 4,
+			text = "Preview",
+			textSize = theme.type.caption,
+			radius = theme.metrics.radius.xs,
 			visible = false,
 			order = 1,
 			zIndex = 23,
@@ -162,38 +184,59 @@ return function(env)
 		local runBtn = P.button(actionsBar, {
 			name = "RunTabBtn",
 			size = UDim2.fromOffset(28, 26),
-			text = "▶",
+			text = "",
 			bold = true,
 			color = theme.color.good,
-			radius = 4,
+			radius = theme.metrics.radius.xs,
 			order = 2,
 			zIndex = 23,
 			onClick = function() commands.run("run.active") end,
 		})
+		local runGlyph = P.frame(runBtn, {
+			name = "RunGlyph",
+			size = UDim2.fromOffset(14, 14),
+			pos = UDim2.fromOffset(7, 6),
+			zIndex = 24,
+		})
+		icons.codicon(runGlyph, "run", 14, theme.color.good, 24)
 
 		local saveBtn = P.button(actionsBar, {
 			name = "SaveTabBtn",
 			size = UDim2.fromOffset(34, 26),
-			text = "Save",
-			textSize = 11,
+			text = "",
+			textSize = theme.type.caption,
 			color = theme.color.sideBarText,
-			radius = 4,
+			radius = theme.metrics.radius.xs,
 			order = 3,
 			zIndex = 23,
 			onClick = function() commands.run("file.save") end,
 		})
+		local saveGlyph = P.frame(saveBtn, {
+			name = "SaveGlyph",
+			size = UDim2.fromOffset(14, 14),
+			pos = UDim2.fromOffset(10, 6),
+			zIndex = 24,
+		})
+		icons.codicon(saveGlyph, "saveAll", 14, theme.color.sideBarText, 24)
 
 		local splitBtn = P.button(actionsBar, {
 			name = "SplitPaneBtn",
 			size = UDim2.fromOffset(26, 26),
-			text = "⫿",
-			textSize = 14,
+			text = "",
+			textSize = theme.type.editor,
 			color = theme.color.sideBarText,
-			radius = 4,
+			radius = theme.metrics.radius.xs,
 			order = 4,
 			zIndex = 23,
 			onClick = function() codeStore.toggleSplit() end,
 		})
+		local splitGlyph = P.frame(splitBtn, {
+			name = "SplitGlyph",
+			size = UDim2.fromOffset(15, 15),
+			pos = UDim2.fromOffset(6, 6),
+			zIndex = 24,
+		})
+		icons.codicon(splitGlyph, "split", 15, theme.color.sideBarText, 24)
 
 		local currentBarW = 800
 
@@ -202,7 +245,7 @@ return function(env)
 			root.Size = UDim2.new(1, 0, 0, h)
 			local compact = currentBarW < 520
 			local totalTabs = #codeStore.tabs
-			allTabsBtn.Text = "▾ " .. tostring(totalTabs)
+			allTabsCount.Text = tostring(totalTabs)
 
 			-- Show `‹ ›` scroll arrows when 3+ tabs are open and width allows
 			local showArrows = (totalTabs >= 3) and (not compact)
@@ -306,15 +349,15 @@ return function(env)
 					zIndex = 23,
 				})
 
-				local restingGlyph = doc.dirty and "●" or (doc.pinned and "•" or "✕")
+				-- VS Code shows a filled dot for unsaved work and swaps it for
+				-- an X on hover; pinned tabs keep their pin glyph instead.
 				local closeOrDot = P.button(tabBtn, {
 					name = "CloseTabBtn",
 					size = UDim2.fromOffset(closeSize, closeH),
 					pos = UDim2.new(1, -(closeSize + 4), 0.5, -math.floor(closeH * 0.5)),
-					text = restingGlyph,
-					textSize = doc.dirty and 12 or 11,
+					text = "",
 					color = doc.dirty and theme.color.tabActiveText or theme.color.muted,
-					radius = 4,
+					radius = theme.metrics.radius.xs,
 					zIndex = 24,
 					onClick = function()
 						if doc.pinned then
@@ -325,15 +368,47 @@ return function(env)
 					end,
 				})
 				closeOrDot.Active = true
+
+				local glyphHolder = P.frame(closeOrDot, {
+					name = "CloseGlyphHolder",
+					size = UDim2.fromOffset(14, 14),
+					pos = UDim2.fromOffset(math.floor((closeSize - 14) * 0.5), math.floor((closeH - 14) * 0.5)),
+					zIndex = 25,
+				})
+
+				local function drawDirtyDot()
+					glyphHolder:ClearAllChildren()
+					P.frame(glyphHolder, {
+						name = "DirtyDot",
+						size = UDim2.fromOffset(9, 9),
+						pos = UDim2.fromOffset(3, 3),
+						bg = theme.color.tabActiveText,
+						radius = theme.metrics.radius.xl,
+						zIndex = 25,
+					})
+				end
+
+				local function drawCloseGlyph()
+					glyphHolder:ClearAllChildren()
+					icons.codicon(glyphHolder, "close", 13, theme.color.tabActiveText, 25)
+				end
+
+				local function drawPinnedGlyph()
+					glyphHolder:ClearAllChildren()
+					icons.codicon(glyphHolder, "pin", 13, theme.color.tabActiveText, 25)
+				end
+
+				if doc.dirty then
+					drawDirtyDot()
+				elseif doc.pinned then
+					drawPinnedGlyph()
+				else
+					drawCloseGlyph()
+				end
+
 				if doc.dirty and not doc.pinned then
-					closeOrDot.MouseEnter:Connect(function()
-						closeOrDot.Text = "✕"
-						closeOrDot.TextSize = 11
-					end)
-					closeOrDot.MouseLeave:Connect(function()
-						closeOrDot.Text = "●"
-						closeOrDot.TextSize = 12
-					end)
+					closeOrDot.MouseEnter:Connect(drawCloseGlyph)
+					closeOrDot.MouseLeave:Connect(drawDirtyDot)
 				end
 
 				tabBtn.MouseButton2Click:Connect(function()
@@ -344,7 +419,7 @@ return function(env)
 					}
 					if languages.isPreviewable(doc) then
 						menu[#menu + 1] = {
-							label = "◫ Open Preview to the Side",
+							label = "Open Preview to the Side",
 							onClick = function()
 								codeStore.activate(doc.id, "primary")
 								commands.run("preview.openToSide")

@@ -5,6 +5,7 @@
 return function(env)
 	local P = env.require("ui/primitives")
 	local theme = env.require("ui/theme")
+	local icons = env.require("ui/icons")
 	local config = env.require("runtime/config")
 	local dispose = env.require("runtime/dispose")
 	local log = env.require("runtime/log")
@@ -94,9 +95,9 @@ return function(env)
 			size = UDim2.fromOffset(touchTargets and 44 or 24, actionH),
 			text = "+",
 			bold = true,
-			textSize = 13,
+			textSize = theme.type.body,
 			color = theme.color.tabActiveText,
-			radius = 3,
+			radius = theme.metrics.radius.md,
 			order = 1,
 			zIndex = 23,
 			onClick = function()
@@ -108,9 +109,9 @@ return function(env)
 			name = "ClearPanelBtn",
 			size = UDim2.fromOffset(touchTargets and 46 or 38, actionH),
 			text = "Clear",
-			textSize = 11,
+			textSize = theme.type.caption,
 			color = theme.color.muted,
-			radius = 3,
+			radius = theme.metrics.radius.md,
 			order = 2,
 			zIndex = 23,
 			onClick = function()
@@ -119,19 +120,19 @@ return function(env)
 				elseif activeTab == "http" then http.clearHistory() end
 			end,
 		})
-		P.button(rightBtns, {
+		local hidePanelBtn = P.button(rightBtns, {
 			name = "HidePanelBtn",
 			size = UDim2.fromOffset(touchTargets and 44 or 24, actionH),
-			text = "✕",
-			textSize = 11,
+			text = "",
 			color = theme.color.muted,
-			radius = 3,
+			radius = theme.metrics.radius.xs,
 			order = 3,
 			zIndex = 23,
 			onClick = function()
 				if onClosePanel then onClosePanel() end
 			end,
 		})
+		icons.codicon(hidePanelBtn, "close", 14, theme.color.muted, 24)
 
 		-- 1. PROBLEMS view
 		local problemsScroll = P.scroll(bodyArea, { name = "ProblemsView", visible = false, zIndex = 22 })
@@ -174,10 +175,10 @@ return function(env)
 				bg = chip.id == activeTodoFilter and theme.color.listActive or theme.color.inputBg,
 				hoverBg = theme.color.hover,
 				text = chip.label,
-				textSize = 10,
+				textSize = theme.type.tiny,
 				bold = true,
 				color = theme.color.sideBarText,
-				radius = 10,
+				radius = theme.metrics.radius.pill,
 				order = idx,
 				zIndex = 24,
 				activeState = function() return chip.id == activeTodoFilter end,
@@ -229,10 +230,10 @@ return function(env)
 				bg = chSpec.id == activeOutChannel and theme.color.listActive or theme.color.inputBg,
 				hoverBg = theme.color.hover,
 				text = chSpec.label,
-				textSize = 10,
+				textSize = theme.type.tiny,
 				bold = true,
 				color = theme.color.sideBarText,
-				radius = 10,
+				radius = theme.metrics.radius.pill,
 				order = idx,
 				zIndex = 24,
 				activeState = function() return chSpec.id == activeOutChannel end,
@@ -282,7 +283,7 @@ return function(env)
 			text = "default:~ ❯",
 			mono = true,
 			bold = true,
-			textSize = 11,
+			textSize = theme.type.caption,
 			color = theme.color.accent,
 			truncate = true,
 			zIndex = 24,
@@ -301,10 +302,10 @@ return function(env)
 			pos = UDim2.new(1, -46, 0, math.floor((promptH - (touchTargets and 44 or 22)) * 0.5)),
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.hover,
-			text = "Tab ⇥",
+			text = "Tab",
 			mono = true,
-			textSize = 10,
-			radius = 3,
+			textSize = theme.type.tiny,
+			radius = theme.metrics.radius.md,
 			zIndex = 24,
 			onClick = function()
 				local completed, matches = terminalCmds.autocomplete(termInput.Text)
@@ -380,7 +381,7 @@ return function(env)
 					size = UDim2.new(1, 0, 0, 22),
 					text = "No problems have been detected in the workspace.",
 					color = theme.color.muted,
-					textSize = 12,
+					textSize = theme.type.small,
 					zIndex = 23,
 				})
 				return
@@ -391,7 +392,7 @@ return function(env)
 					hoverBg = theme.color.hover,
 					alignX = Enum.TextXAlignment.Left,
 					mono = true,
-					textSize = 12,
+					textSize = theme.type.small,
 					color = item.severity == "error" and theme.color.bad or theme.color.warn,
 					text = string.format(
 						"  %s  %s:%d — %s",
@@ -457,7 +458,7 @@ return function(env)
 						bg = badgeCol,
 						transparency = 0.78,
 						border = badgeCol,
-						radius = 3,
+						radius = theme.metrics.radius.md,
 						zIndex = 25,
 					})
 					P.label(pill, {
@@ -465,7 +466,7 @@ return function(env)
 						text = item.tag,
 						mono = true,
 						bold = true,
-						textSize = 10,
+						textSize = theme.type.tiny,
 						color = badgeCol,
 						alignX = Enum.TextXAlignment.Center,
 						zIndex = 26,
@@ -474,7 +475,7 @@ return function(env)
 						size = UDim2.new(1, -62, 1, 0),
 						pos = UDim2.fromOffset(60, 0),
 						mono = true,
-						textSize = 12,
+						textSize = theme.type.small,
 						color = theme.color.editorText,
 						text = string.format("%s:%d — %s", tostring(item.path or "buffer"), item.line or 1, item.message),
 						truncate = true,
@@ -488,7 +489,7 @@ return function(env)
 					size = UDim2.new(1, 0, 0, 22),
 					text = "No TODO / FIXME / NOTE comments found for this filter.",
 					color = theme.color.muted,
-					textSize = 12,
+					textSize = theme.type.small,
 					zIndex = 24,
 				})
 			end
@@ -527,7 +528,7 @@ return function(env)
 					hoverBg = loc and theme.color.hover or nil,
 					alignX = Enum.TextXAlignment.Left,
 					mono = true,
-					textSize = 12,
+					textSize = theme.type.small,
 					color = col,
 					text = string.format("[%s][%s] %s%s", entry.time, entry.channel, entry.message, jumpHint),
 					order = order,
@@ -555,7 +556,7 @@ return function(env)
 					name = "TermSession_" .. sess.id,
 					size = UDim2.fromOffset(#sess.title * 7 + (touchTargets and 50 or 34), touchTargets and 44 or 18),
 					bg = isCur and theme.color.accent or theme.color.inputBg,
-					radius = 3,
+					radius = theme.metrics.radius.md,
 					order = idx,
 					zIndex = 24,
 				})
@@ -565,7 +566,7 @@ return function(env)
 					alignX = Enum.TextXAlignment.Left,
 					mono = true,
 					bold = isCur,
-					textSize = 10,
+					textSize = theme.type.tiny,
 					color = isCur and Color3.fromRGB(255, 255, 255) or theme.color.sideBarText,
 					text = "❯ " .. sess.title,
 					zIndex = 25,
@@ -573,19 +574,19 @@ return function(env)
 						terminalCmds.switchSession(sess.id)
 					end,
 				})
-				P.button(chip, {
+				local closeChip = P.button(chip, {
 					name = "CloseTermSession_" .. sess.id,
 					size = UDim2.fromOffset(touchTargets and 28 or 16, touchTargets and 28 or 16),
 					pos = UDim2.new(1, touchTargets and -29 or -17, 0, touchTargets and 8 or 1),
-					text = "✕",
-					textSize = 9,
+					text = "",
 					color = isCur and Color3.fromRGB(255, 255, 255) or theme.color.muted,
-					radius = 2,
+					radius = theme.metrics.radius.xs,
 					zIndex = 25,
 					onClick = function()
 						terminalCmds.closeSession(sess.id)
 					end,
 				})
+				icons.codicon(closeChip, "close", 12, isCur and Color3.fromRGB(255, 255, 255) or theme.color.muted, 26)
 			end
 
 			local curSess = terminalCmds.activeSession()
@@ -604,7 +605,7 @@ return function(env)
 				P.label(termScroll, {
 					size = UDim2.new(1, 0, 0, 18),
 					mono = true,
-					textSize = 12,
+					textSize = theme.type.small,
 					color = isPrompt and theme.color.accent or theme.color.editorText,
 					text = line,
 					wrap = true,
@@ -624,7 +625,7 @@ return function(env)
 					size = UDim2.new(1, 0, 0, 22),
 					text = "No Executor HTTP requests sent yet. Clone or sync a GitHub repo to inspect traffic.",
 					color = theme.color.muted,
-					textSize = 12,
+					textSize = theme.type.small,
 					zIndex = 23,
 				})
 				return
@@ -636,7 +637,7 @@ return function(env)
 				P.label(httpScroll, {
 					size = UDim2.new(1, 0, 0, 19),
 					mono = true,
-					textSize = 12,
+					textSize = theme.type.small,
 					color = h.ok and theme.color.good or theme.color.bad,
 					text = string.format("[%s] %-6s %3d (%4d ms, %6s B)  %s", h.time, h.method, h.status, h.ms, tostring(h.bytes), h.url),
 					truncate = true,
@@ -671,7 +672,7 @@ return function(env)
 				size = UDim2.fromOffset(#spec.label * 7 + (touchTargets and 30 or 18), touchTargets and 44 or 26),
 				text = spec.label,
 				bold = true,
-				textSize = 11,
+				textSize = theme.type.caption,
 				color = theme.color.muted,
 				order = idx,
 				zIndex = 23,

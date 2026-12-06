@@ -27,11 +27,11 @@ return function(env)
 			size = UDim2.new(1, 0, 0, 24),
 			zIndex = 22,
 		})
-		P.label(headerRow, {
+		P.sectionTitle(headerRow, {
 			size = UDim2.new(1, -138, 1, 0),
 			text = "SETTINGS",
 			bold = true,
-			textSize = 11,
+			textSize = theme.type.caption,
 			color = theme.color.muted,
 			zIndex = 23,
 		})
@@ -45,8 +45,8 @@ return function(env)
 			text = "{ } JSON",
 			mono = true,
 			bold = true,
-			textSize = 10,
-			radius = 4,
+			textSize = theme.type.tiny,
+			radius = theme.metrics.radius.sm,
 			zIndex = 23,
 			onClick = function()
 				commands.run("preferences.openSettingsJson")
@@ -59,10 +59,10 @@ return function(env)
 			pos = UDim2.new(1, -60, 0, 1),
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.hover,
-			text = "↺ Reset",
-			textSize = 10,
-			color = theme.color.warn,
-			radius = 4,
+			text = "Reset",
+			textSize = theme.type.tiny,
+			color = theme.color.sideBarText,
+			radius = theme.metrics.radius.sm,
 			zIndex = 23,
 			onClick = function()
 				config.reset()
@@ -75,9 +75,9 @@ return function(env)
 			size = UDim2.new(1, 0, 0, 24),
 			pos = UDim2.fromOffset(0, 28),
 			bg = theme.color.inputBg,
-			text = "⇅ Export / Import Portable Settings & Extensions",
-			textSize = 10,
-			radius = 3,
+			text = "Export / Import Portable Settings & Extensions",
+			textSize = theme.type.tiny,
+			radius = theme.metrics.radius.md,
 			zIndex = 23,
 			onClick = function()
 				overlay.prompt({ title = "Portable Bundle File", default = "backups/vsrblx-portable.json", placeholder = "backups/name.json", onConfirm = function(path)
@@ -148,8 +148,8 @@ return function(env)
 					color = isSel and Color3.fromRGB(255, 255, 255) or theme.color.sideBarText,
 					bold = isSel,
 					text = cat,
-					textSize = 10,
-					radius = 10,
+					textSize = theme.type.tiny,
+					radius = theme.metrics.radius.pill,
 					order = idx,
 					zIndex = 23,
 					activeState = function() return cat == activeCategory end,
@@ -180,29 +180,33 @@ return function(env)
 			local list = catalog.search(filterBox.Text, activeCategory)
 			for idx, item in ipairs(list) do
 				local card = P.frame(scroll, {
-					size = UDim2.new(1, 0, 0, 62),
+					size = UDim2.new(1, 0, 0, 70),
 					bg = theme.color.inputBg,
-					radius = 4,
+					radius = theme.metrics.radius.lg,
 					order = idx,
 					zIndex = 23,
 				})
 				P.pad(card, 6, 8, 6, 8)
+				-- VS Code layout: the control sits on the title row, the
+				-- description runs underneath across the full card width.
+				-- VS Code shows the bare setting name; the category lives in the
+				-- muted line underneath so the title keeps its room.
 				P.label(card, {
-					size = UDim2.new(1, -96, 0, 18),
+					size = UDim2.new(1, -112, 0, 18),
 					bold = true,
-					textSize = 12,
+					textSize = theme.type.body,
 					color = theme.color.tabActiveText,
-					text = (item.category and (item.category .. ": ") or "") .. (item.title or item.key),
+					text = item.title or item.key,
 					truncate = true,
 					zIndex = 24,
 				})
 				P.label(card, {
-					size = UDim2.new(1, -96, 0, 28),
-					pos = UDim2.fromOffset(0, 20),
-					textSize = 10,
+					size = UDim2.new(1, -16, 0, 16),
+					pos = UDim2.fromOffset(0, 30),
+					textSize = theme.type.caption,
 					color = theme.color.muted,
-					text = item.description or "",
-					wrap = true,
+					text = (item.category and (item.category .. "  ·  ") or "") .. (item.description or ""),
+					truncate = true,
 					zIndex = 24,
 				})
 
@@ -211,13 +215,13 @@ return function(env)
 					local onBtn = P.button(card, {
 						name = "Toggle_" .. item.key,
 						size = UDim2.fromOffset(74, 24),
-						pos = UDim2.new(1, -74, 0, 12),
+						pos = UDim2.new(1, -86, 0, 2),
 						bg = curVal and theme.color.accent or theme.color.sideBar,
 						color = Color3.fromRGB(255, 255, 255),
 						bold = true,
-						text = curVal and "✓ ON" or "OFF",
-						textSize = 11,
-						radius = 4,
+						text = curVal and "ON" or "OFF",
+						textSize = theme.type.caption,
+						radius = theme.metrics.radius.sm,
 						zIndex = 24,
 						onClick = function()
 							config.set(item.key, not curVal)
@@ -227,10 +231,10 @@ return function(env)
 				elseif item.kind == "number" then
 					P.button(card, {
 						size = UDim2.fromOffset(24, 24),
-						pos = UDim2.new(1, -78, 0, 12),
+						pos = UDim2.new(1, -90, 0, 2),
 						bg = theme.color.sideBar,
 						text = "−",
-						radius = 3,
+						radius = theme.metrics.radius.md,
 						zIndex = 24,
 						onClick = function()
 							local nextN = math.max(item.min or 1, (tonumber(curVal) or 14) - (item.step or 1))
@@ -239,19 +243,19 @@ return function(env)
 					})
 					P.label(card, {
 						size = UDim2.fromOffset(28, 24),
-						pos = UDim2.new(1, -52, 0, 12),
+						pos = UDim2.new(1, -64, 0, 2),
 						mono = true,
-						textSize = 11,
+						textSize = theme.type.caption,
 						alignX = Enum.TextXAlignment.Center,
 						text = tostring(curVal),
 						zIndex = 24,
 					})
 					P.button(card, {
 						size = UDim2.fromOffset(24, 24),
-						pos = UDim2.new(1, -24, 0, 12),
+						pos = UDim2.new(1, -36, 0, 2),
 						bg = theme.color.sideBar,
 						text = "+",
-						radius = 3,
+						radius = theme.metrics.radius.md,
 						zIndex = 24,
 						onClick = function()
 							local nextN = math.min(item.max or 99, (tonumber(curVal) or 14) + (item.step or 1))
@@ -261,13 +265,13 @@ return function(env)
 				elseif item.kind == "select" and item.options then
 					local ddBtn = P.button(card, {
 						name = "Select_" .. item.key,
-						size = UDim2.fromOffset(88, 24),
-						pos = UDim2.new(1, -88, 0, 12),
+						size = UDim2.fromOffset(100, 24),
+						pos = UDim2.new(1, -100, 0, 2),
 						bg = theme.color.sideBar,
 						hoverBg = theme.color.hover,
-						textSize = 10,
-						text = tostring(curVal) .. " ▾",
-						radius = 4,
+						textSize = theme.type.tiny,
+						text = tostring(curVal) .. "  ▾",
+						radius = theme.metrics.radius.sm,
 						zIndex = 24,
 					})
 					ddBtn.BackgroundTransparency = 0
@@ -277,7 +281,7 @@ return function(env)
 						for _, opt in ipairs(item.options) do
 							local optVal = opt.value
 							menu[#menu + 1] = {
-								label = (optVal == curVal and "✓ " or "   ") .. optionLabelFor(item, optVal),
+								label = optionLabelFor(item, optVal),
 								onClick = function()
 									config.set(item.key, optVal)
 								end,

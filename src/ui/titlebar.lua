@@ -18,6 +18,36 @@ return function(env)
 
 	local M = {}
 
+	-- Icon-only title bar control.  VS Code draws its window and layout
+	-- buttons with monochrome codicons, never with emoji, so the whole bar
+	-- stays on one visual system.
+	local function glyphButton(parent, name, iconName, width, height, order, onClick, opts)
+		opts = opts or {}
+		local btn = P.button(parent, {
+			name = name,
+			size = UDim2.fromOffset(width, height),
+			pos = opts.pos,
+			hoverBg = opts.hoverBg or theme.color.hover,
+			text = "",
+			order = order,
+			zIndex = opts.zIndex or 34,
+			onClick = onClick,
+		})
+		local iconSize = opts.iconSize or 16
+		local holder = P.frame(btn, {
+			name = "GlyphHolder",
+			size = UDim2.fromOffset(iconSize, iconSize),
+			pos = UDim2.fromOffset(
+				opts.iconOffset or math.floor((width - iconSize) / 2),
+				math.floor((height - iconSize) / 2)
+			),
+			zIndex = (opts.zIndex or 34) + 1,
+		})
+		local color = opts.iconColor or theme.color.titleBarText
+		icons.codicon(holder, iconName, opts.iconSize or 16, color, (opts.zIndex or 34) + 1)
+		return btn, holder, color
+	end
+
 	function M.new(parent, callbacks)
 		callbacks = callbacks or {}
 		local h = theme.sizes.titleBar
@@ -41,23 +71,11 @@ return function(env)
 			zIndex = 31,
 		})
 
-		-- Mobile Acode `☰` Drawer Toggle (visible in Mobile Mode)
-		local drawerBtn = P.button(bar, {
-			name = "MobileDrawerBtn",
-			size = UDim2.fromOffset(34, h - 2),
-			pos = UDim2.fromOffset(4, 1),
-			hoverBg = theme.color.hover,
-			text = "☰",
-			bold = true,
-			textSize = 16,
-			color = theme.color.titleBarText,
-			radius = 4,
-			visible = false,
-			zIndex = 34,
-			onClick = function()
-				if callbacks.onToggleDrawer then callbacks.onToggleDrawer() end
-			end,
-		})
+		-- Mobile Acode hamburger Drawer Toggle (visible in Mobile Mode)
+		local drawerBtn, drawerGlyph = glyphButton(bar, "MobileDrawerBtn", "menu", 34, h - 2, nil, function()
+			if callbacks.onToggleDrawer then callbacks.onToggleDrawer() end
+		end, { pos = UDim2.fromOffset(4, 1) })
+		drawerBtn.Visible = false
 
 		local logo = brand.draw(bar, 16, 32)
 		logo.Position = UDim2.fromOffset(10, math.floor((h - 16) / 2))
@@ -121,14 +139,15 @@ return function(env)
 					local curDoc = codeStore.active()
 					if curDoc and languages.isPreviewable(curDoc) then
 						viewItems[#viewItems + 1] = {
-							label = "◫ Open Preview to the Side",
+							label = "Open Preview to the Side",
+							icon = "split",
 							onClick = function() commands.run("preview.openToSide") end,
 						}
 					end
 					local tail = {
 						{ separator = true },
-						{ label = "📱 Toggle Acode Mobile Mode", onClick = function() commands.run("workbench.toggleMobileMode") end },
-						{ label = "🎮 Toggle Play-While-Coding Dock", onClick = function() commands.run("mobile.togglePlayWhileCoding") end },
+						{ label = "Toggle Acode Mobile Mode", icon = "device", onClick = function() commands.run("workbench.toggleMobileMode") end },
+						{ label = "Toggle Play-While-Coding Dock", icon = "gamepad", onClick = function() commands.run("mobile.togglePlayWhileCoding") end },
 						{ label = "Toggle Zen Mode", shortcut = "Ctrl+Shift+Z", onClick = function() commands.run("workbench.toggleZenMode") end },
 						{ label = "Ghost Opacity: 100% (Solid)", onClick = function() if callbacks.onSetOpacity then callbacks.onSetOpacity(1.0) end end },
 						{ label = "Ghost Opacity: 70% (Peek)", onClick = function() if callbacks.onSetOpacity then callbacks.onSetOpacity(0.70) end end },
@@ -142,11 +161,11 @@ return function(env)
 						{ label = "Toggle Primary Side Bar", shortcut = "Ctrl+B", onClick = function() commands.run("view.toggleSidebar") end },
 						{ label = "Toggle Terminal Panel", shortcut = "Ctrl+J", onClick = function() commands.run("view.togglePanel") end },
 						{ label = "Split Editor Right", shortcut = "Ctrl+\\", onClick = function() commands.run("view.splitEditor") end },
-						{ label = "✦ Toggle Integrated AI Sidebar", shortcut = "Ctrl+Alt+I", onClick = function() commands.run("ai.toggleChat") end },
-						{ label = "✦ Inline AI Code Edit...", shortcut = "Ctrl+I", onClick = function() commands.run("ai.inlineEdit") end },
-						{ label = "⤢ Toggle Resize Mode (ON/OFF)", onClick = function() commands.run("window.toggleResizeMode") end },
+						{ label = "Toggle Integrated AI Sidebar", icon = "sparkle", shortcut = "Ctrl+Alt+I", onClick = function() commands.run("ai.toggleChat") end },
+						{ label = "Inline AI Code Edit...", icon = "wand", shortcut = "Ctrl+I", onClick = function() commands.run("ai.inlineEdit") end },
+						{ label = "Toggle Resize Mode (ON/OFF)", icon = "resize", onClick = function() commands.run("window.toggleResizeMode") end },
 						{ label = "Toggle Minimap", onClick = function() commands.run("view.toggleMinimap") end },
-						{ label = "🧪 Roblox Client Validation & Tap Audit...", onClick = function() commands.run("workbench.clientValidation") end },
+						{ label = "Roblox Client Validation & Tap Audit...", icon = "flask", onClick = function() commands.run("workbench.clientValidation") end },
 						{ label = "Capture Toggle Hotkey...", onClick = function() commands.run("workbench.changeToggleKey") end },
 						{ label = "Reset Auto Window Size", onClick = function() commands.run("window.resetSize") end },
 					}
@@ -162,7 +181,7 @@ return function(env)
 						{ label = "Stop Running Tasks", onClick = function() commands.run("run.stop") end },
 						{ separator = true },
 						{ label = "Bundle Workspace -> Single .lua", shortcut = "Ctrl+Shift+B", onClick = function() commands.run("workspace.bundle") end },
-						{ label = "🎯 Pick 3D / GUI Instance Path", onClick = function() commands.run("roblox.pickInstance") end },
+						{ label = "Pick 3D / GUI Instance Path", icon = "target", onClick = function() commands.run("roblox.pickInstance") end },
 						{ label = "Live Roblox LogService Console", onClick = function() commands.run("roblox.showConsole") end },
 						{ label = "New Terminal Session", onClick = function() commands.run("terminal.newSession") end },
 						{ separator = true },
@@ -176,14 +195,14 @@ return function(env)
 					return {
 						{ label = "Clone / Load GitHub Repository...", onClick = function() commands.run("github.clone") end },
 						{ label = "Set Personal Access Token (PAT)...", onClick = function() commands.run("github.auth") end },
-						{ label = "🔐 Master Vault (Encrypt / Unlock / Lock)...", onClick = function() commands.run("vault.open") end },
+						{ label = "Master Vault (Encrypt / Unlock / Lock)...", icon = "lock", onClick = function() commands.run("vault.open") end },
 						{ separator = true },
 						{ label = "Switch / Create Branch...", onClick = function() commands.run("github.switchBranch") end },
 						{ label = "Pull Latest from GitHub", onClick = function() commands.run("github.pull") end },
 						{ label = "Commit & Push Changes...", onClick = function() commands.run("github.push") end },
 						{ separator = true },
-						{ label = "⬇ Import GitHub Gist...", onClick = function() commands.run("github.importGist") end },
-						{ label = "⬆ Publish Secret GitHub Gist", onClick = function() commands.run("github.publishGist") end },
+						{ label = "Import GitHub Gist...", icon = "download", onClick = function() commands.run("github.importGist") end },
+						{ label = "Publish Secret GitHub Gist", icon = "upload", onClick = function() commands.run("github.publishGist") end },
 						{ label = "Load Raw URL...", onClick = function() commands.run("github.loadUrl") end },
 					}
 				end,
@@ -194,11 +213,10 @@ return function(env)
 		for idx, menuSpec in ipairs(MENUS) do
 			local btn = P.button(menuRow, {
 				name = "Menu_" .. menuSpec.label,
-				size = UDim2.fromOffset(#menuSpec.label * 7 + 14, 24),
+				size = UDim2.fromOffset(#menuSpec.label * 7 + 16, h),
 				text = menuSpec.label,
-				textSize = 12,
+				textSize = theme.type.body,
 				color = theme.color.titleBarText,
-				radius = 4,
 				order = idx,
 				zIndex = 33,
 			})
@@ -209,24 +227,26 @@ return function(env)
 			menuButtons[#menuButtons + 1] = btn
 		end
 
-		-- Compact `≡ Menu` button for narrow Desktop windows / Phones in Desktop Mode (prevents overlap!)
+		-- Compact `Menu` button for narrow Desktop windows / Phones in Desktop Mode.
+		-- The mobile drawer already owns the hamburger glyph, so this one stays a
+		-- text button and keeps its 48px footprint (the compact touch layout has
+		-- to fit every finger-sized target inside 320px).
 		local compactMenuBtn = P.button(bar, {
 			name = "CompactMenuBtn",
 			size = UDim2.fromOffset(48, 22),
 			pos = UDim2.fromOffset(32, 5),
 			hoverBg = theme.color.hover,
-			text = "≡ Menu",
-			bold = true,
-			textSize = 11,
+			text = "Menu",
+			textSize = theme.type.caption,
 			color = theme.color.titleBarText,
-			radius = 4,
 			visible = false,
 			zIndex = 34,
 			onClick = function()
 				local topItems = {}
 				for _, mSpec in ipairs(MENUS) do
 					topItems[#topItems + 1] = {
-						label = "▸  " .. mSpec.label .. " ...",
+						label = mSpec.label .. "...",
+						icon = "chevronRight",
 						onClick = function()
 							local p = bar.AbsolutePosition
 							overlay.dropdown(p.X + 32, p.Y + h + 2, mSpec.items(), 246)
@@ -247,7 +267,7 @@ return function(env)
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.hover,
 			text = "",
-			radius = 5,
+			radius = theme.metrics.radius.xl,
 			border = theme.color.inputBorder,
 			zIndex = 33,
 			onClick = function()
@@ -256,13 +276,21 @@ return function(env)
 		})
 		centerPill.AnchorPoint = Vector2.new(0.5, 0.5)
 
+		local centerGlyph = P.frame(centerPill, {
+			name = "CommandCenterGlyph",
+			size = UDim2.fromOffset(14, 14),
+			pos = UDim2.fromOffset(10, 4),
+			zIndex = 34,
+		})
+		icons.codicon(centerGlyph, "search", 14, theme.color.muted, 34)
 		local centerText = P.label(centerPill, {
 			name = "CommandCenterLabel",
-			size = UDim2.fromScale(1, 1),
-			text = "⌕  VS-RBLX — Search files (Ctrl+P)",
-			textSize = 11,
+			size = UDim2.new(1, -44, 1, 0),
+			pos = UDim2.fromOffset(30, 0),
+			text = "VS-RBLX — Search files (Ctrl+P)",
+			textSize = theme.type.caption,
 			color = theme.color.muted,
-			alignX = Enum.TextXAlignment.Center,
+			alignX = Enum.TextXAlignment.Left,
 			truncate = true,
 			zIndex = 34,
 		})
@@ -276,94 +304,63 @@ return function(env)
 		})
 		P.list(rightCluster, Enum.FillDirection.Horizontal, 2, Enum.HorizontalAlignment.Right, Enum.VerticalAlignment.Center)
 
-		local aiChatBtn = P.button(rightCluster, {
-			name = "AiChatBtn",
-			size = UDim2.fromOffset(32, 22),
-			hoverBg = theme.color.hover,
-			text = "✦ AI",
+		-- Icon on the left, "AI" caption on the right -- the same shape VS Code
+		-- uses for the inline-chat affordance.
+		local aiChatBtn, aiChatGlyph = glyphButton(rightCluster, "AiChatBtn", "sparkle", 44, 22, -3, function()
+			commands.run("ai.toggleChat")
+		end, { iconSize = 14, iconOffset = 5 })
+		P.label(aiChatBtn, {
+			name = "AiChatLabel",
+			size = UDim2.fromOffset(18, 22),
+			pos = UDim2.fromOffset(22, 0),
+			text = "AI",
 			bold = true,
-			textSize = 10,
+			textSize = theme.type.caption,
 			color = theme.color.titleBarText,
-			radius = 4,
-			order = -3,
-			zIndex = 34,
-			onClick = function()
-				commands.run("ai.toggleChat")
-			end,
+			zIndex = 35,
 		})
 
-		local vaultBtn = P.button(rightCluster, {
-			name = "VaultBtn",
-			size = UDim2.fromOffset(26, 22),
-			hoverBg = theme.color.hover,
-			text = "🔐",
-			textSize = 12,
-			radius = 4,
-			order = -2,
-			zIndex = 34,
-			onClick = function()
-				commands.run("vault.open")
-			end,
-		})
+		local vaultBtn, vaultGlyph = glyphButton(rightCluster, "VaultBtn", "lock", 26, 22, -2, function()
+			commands.run("vault.open")
+		end)
 
 		local resizeActive = false
-		local resizeModeBtn = P.button(rightCluster, {
-			name = "ResizeModeBtn",
-			size = UDim2.fromOffset(30, 22),
-			hoverBg = theme.color.hover,
-			text = "⤢",
-			bold = true,
-			textSize = 13,
-			color = theme.color.titleBarText,
-			radius = 4,
-			order = -1,
-			zIndex = 34,
-			onClick = function()
-				if callbacks.onToggleResizeMode then
-					callbacks.onToggleResizeMode()
-				else
-					commands.run("window.toggleResizeMode")
-				end
-			end,
-		})
+		local resizeModeBtn, resizeGlyph = glyphButton(rightCluster, "ResizeModeBtn", "resize", 28, 22, -1, function()
+			if callbacks.onToggleResizeMode then
+				callbacks.onToggleResizeMode()
+			else
+				commands.run("window.toggleResizeMode")
+			end
+		end)
 
 		local function refreshVaultBtn()
+			vaultGlyph:ClearAllChildren()
 			if not cryptoVault.isEncrypted() then
-				vaultBtn.Text = "🔐"
 				vaultBtn.BackgroundTransparency = 1
+				icons.codicon(vaultGlyph, "lock", 16, theme.color.titleBarText, 35)
 			elseif cryptoVault.isUnlocked() then
-				vaultBtn.Text = "🔓"
 				vaultBtn.BackgroundColor3 = theme.color.good
 				vaultBtn.BackgroundTransparency = 0.78
+				icons.codicon(vaultGlyph, "unlock", 16, theme.color.statusBarText, 35)
 			else
-				vaultBtn.Text = "🔒"
 				vaultBtn.BackgroundColor3 = theme.color.warn
 				vaultBtn.BackgroundTransparency = 0.72
+				icons.codicon(vaultGlyph, "lock", 16, theme.color.statusBarText, 35)
 			end
 		end
 		cryptoVault.changed:connect(refreshVaultBtn)
 
 		local function refreshResizeBtn(flag)
 			resizeActive = flag == true
-			resizeModeBtn.Text = resizeActive and "⤢•" or "⤢"
 			resizeModeBtn.BackgroundColor3 = resizeActive and theme.color.accent or theme.color.titleBar
 			resizeModeBtn.BackgroundTransparency = resizeActive and 0 or 1
-			resizeModeBtn.TextColor3 = resizeActive and Color3.fromRGB(255, 255, 255) or theme.color.titleBarText
+			resizeGlyph:ClearAllChildren()
+			icons.codicon(resizeGlyph, "resize", 16, resizeActive and theme.color.statusBarText or theme.color.titleBarText, 35)
 		end
 
-		local mobileToggleBtn = P.button(rightCluster, {
-			name = "MobileModeBtn",
-			size = UDim2.fromOffset(28, 22),
-			hoverBg = theme.color.hover,
-			text = "📱",
-			textSize = 12,
-			radius = 4,
-			order = 0,
-			zIndex = 34,
-			onClick = function()
-				commands.run("workbench.toggleMobileMode")
-			end,
-		})
+		local mobileToggleBtn, mobileGlyph = glyphButton(rightCluster, "MobileModeBtn", "device", 28, 22, 0, function()
+			commands.run("workbench.toggleMobileMode")
+		end)
 
 		-- Interactive Ghost-Coding Opacity Pill (`30%–100%` drag scrub + click presets)
 		local curOpacity = util.clamp(tonumber(config.get("window.opacity", 1.0)) or 1.0, 0.30, 1.0)
@@ -373,7 +370,7 @@ return function(env)
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.hover,
 			text = "",
-			radius = 4,
+			radius = theme.metrics.radius.lg,
 			border = theme.color.inputBorder,
 			order = 1,
 			zIndex = 34,
@@ -383,7 +380,7 @@ return function(env)
 			size = UDim2.new((curOpacity - 0.30) / 0.70, 0, 0, 3),
 			pos = UDim2.new(0, 0, 1, -3),
 			bg = theme.color.accent,
-			radius = 2,
+			radius = theme.metrics.radius.sm,
 			zIndex = 35,
 		})
 		local opacityIconSlot = P.frame(opacityBtn, {
@@ -399,7 +396,7 @@ return function(env)
 			text = string.format("%d%%", math.floor(curOpacity * 100 + 0.5)),
 			mono = true,
 			bold = true,
-			textSize = 10,
+			textSize = theme.type.tiny,
 			color = theme.color.titleBarText,
 			alignX = Enum.TextXAlignment.Center,
 			zIndex = 36,
@@ -501,22 +498,10 @@ return function(env)
 		local splitEditorBtn = makeIconBtn("SplitEditorBtn", "split", 5, nil, function() commands.run("view.splitEditor") end)
 
 		-- Compact `⋯` Overflow Button for narrow windows / phones so RightControls NEVER collide with Menu or Search!
-		local compactMoreBtn = P.button(rightCluster, {
-			name = "CompactMoreBtn",
-			size = UDim2.fromOffset(26, 22),
-			hoverBg = theme.color.hover,
-			text = "⋯",
-			bold = true,
-			textSize = 13,
-			color = theme.color.titleBarText,
-			radius = 4,
-			visible = false,
-			order = 5,
-			zIndex = 34,
-			onClick = function()
+		local compactMoreBtn, compactMoreGlyph = glyphButton(rightCluster, "CompactMoreBtn", "ellipsis", 26, 22, 5, function()
 				local p = rightCluster.AbsolutePosition
 				local items = {
-					{ label = "⌕ Command Palette...", shortcut = "Ctrl+Shift+P", onClick = function() commands.run("workbench.commandPalette") end },
+					{ label = "Command Palette...", icon = "terminal", shortcut = "Ctrl+Shift+P", onClick = function() commands.run("workbench.commandPalette") end },
 					{ label = string.format("◑ Window Opacity (%d%%)...", math.floor(curOpacity * 100 + 0.5)), onClick = function()
 						local presets = {
 							{ label = "100% — Solid", onClick = function() if callbacks.onSetOpacity then callbacks.onSetOpacity(1.0) end end },
@@ -530,18 +515,18 @@ return function(env)
 					{ label = "Toggle Primary Sidebar", shortcut = "Ctrl+B", onClick = function() commands.run("view.toggleSidebar") end },
 					{ label = "Toggle Bottom Panel", shortcut = "Ctrl+J", onClick = function() commands.run("view.togglePanel") end },
 					{ label = "Split Editor Right", shortcut = "Ctrl+\\", onClick = function() commands.run("view.splitEditor") end },
-					{ label = "🎮 Toggle Play While Coding", onClick = function() commands.run("mobile.togglePlayWhileCoding") end },
-					{ label = "✦ Toggle Zen Mode", onClick = function() commands.run("workbench.toggleZenMode") end },
+					{ label = "Toggle Play While Coding", icon = "gamepad", onClick = function() commands.run("mobile.togglePlayWhileCoding") end },
+					{ label = "Toggle Zen Mode", icon = "zen", onClick = function() commands.run("workbench.toggleZenMode") end },
 					{ separator = true },
-					{ label = "✦ Toggle Integrated AI Sidebar", shortcut = "Ctrl+Alt+I", onClick = function() commands.run("ai.toggleChat") end },
-					{ label = "✦ Inline AI Code Edit...", shortcut = "Ctrl+I", onClick = function() commands.run("ai.inlineEdit") end },
-					{ label = "⤢ Toggle Resize Mode (ON/OFF)", onClick = function() commands.run("window.toggleResizeMode") end },
-					{ label = "🔐 Zero-Knowledge Master Vault...", onClick = function() commands.run("vault.open") end },
-					{ label = "📱 Toggle Acode Mobile Mode", onClick = function() commands.run("workbench.toggleMobileMode") end },
+					{ label = "Toggle Integrated AI Sidebar", icon = "sparkle", shortcut = "Ctrl+Alt+I", onClick = function() commands.run("ai.toggleChat") end },
+					{ label = "Inline AI Code Edit...", icon = "wand", shortcut = "Ctrl+I", onClick = function() commands.run("ai.inlineEdit") end },
+					{ label = "Toggle Resize Mode (ON/OFF)", icon = "resize", onClick = function() commands.run("window.toggleResizeMode") end },
+					{ label = "Zero-Knowledge Master Vault...", icon = "lock", onClick = function() commands.run("vault.open") end },
+					{ label = "Toggle Acode Mobile Mode", icon = "device", onClick = function() commands.run("workbench.toggleMobileMode") end },
 				}
 				overlay.dropdown(p.X, p.Y + h + 2, items, 230)
-			end,
-		})
+		end)
+		compactMoreBtn.Visible = false
 
 		local touchControls = {}
 		local function registerTouchControl(btn, holder)
@@ -585,11 +570,11 @@ return function(env)
 			local doc = codeStore.active()
 			local filePart = doc and doc.title or "Welcome"
 			if isUltraCompact then
-				centerText.Text = "⌕"
+				centerText.Text = ""
 			elseif isCompactWidth then
-				centerText.Text = "⌕  " .. filePart
+				centerText.Text = filePart
 			else
-				local zenPrefix = config.get("workbench.zenMode", false) and "✦ ZEN  •  " or "⌕  "
+				local zenPrefix = config.get("workbench.zenMode", false) and "Zen  •  " or ""
 				centerText.Text = string.format("%s%s — %s  (Ctrl+P)", zenPrefix, workspaceFs.activeName, filePart)
 			end
 		end
@@ -769,6 +754,16 @@ return function(env)
 			opacityLbl.TextColor3 = theme.color.titleBarText
 			opacityIconSlot:ClearAllChildren()
 			icons.codicon(opacityIconSlot, "opacity", 13, theme.color.titleBarText, 36)
+			centerGlyph:ClearAllChildren()
+			icons.codicon(centerGlyph, "search", 14, theme.color.muted, 34)
+			drawerGlyph:ClearAllChildren()
+			icons.codicon(drawerGlyph, "menu", 16, theme.color.titleBarText, 35)
+			aiChatGlyph:ClearAllChildren()
+			icons.codicon(aiChatGlyph, "sparkle", 14, theme.color.titleBarText, 35)
+			mobileGlyph:ClearAllChildren()
+			icons.codicon(mobileGlyph, "device", 16, theme.color.titleBarText, 35)
+			compactMoreGlyph:ClearAllChildren()
+			icons.codicon(compactMoreGlyph, "ellipsis", 16, theme.color.titleBarText, 35)
 			for _, spec in ipairs(iconBtnSpecs) do
 				spec.holder:ClearAllChildren()
 				icons.codicon(spec.holder, spec.iconName, 16, theme.color.titleBarText, 35)
@@ -799,7 +794,9 @@ return function(env)
 			setAiOpen = function(flag)
 				aiChatBtn.BackgroundColor3 = flag and theme.color.accent or theme.color.titleBar
 				aiChatBtn.BackgroundTransparency = flag and 0 or 1
-				aiChatBtn.TextColor3 = flag and Color3.fromRGB(255, 255, 255) or theme.color.titleBarText
+				aiChatGlyph:ClearAllChildren()
+				icons.codicon(aiChatGlyph, "sparkle", 14,
+					flag and theme.color.statusBarText or theme.color.titleBarText, 35)
 			end,
 			reflow = reflowForWidth,
 			setMobileMode = function(flag)
@@ -808,6 +805,9 @@ return function(env)
 				bar.Size = UDim2.new(1, 0, 0, h)
 				mobileToggleBtn.BackgroundColor3 = mobileMode and theme.color.accent or theme.color.titleBar
 				mobileToggleBtn.BackgroundTransparency = mobileMode and 0 or 1
+				mobileGlyph:ClearAllChildren()
+				icons.codicon(mobileGlyph, "device", 16,
+					mobileMode and theme.color.statusBarText or theme.color.titleBarText, 35)
 				reflowForWidth(currentBarWidth)
 			end,
 			setCompactTouchMode = function(flag)

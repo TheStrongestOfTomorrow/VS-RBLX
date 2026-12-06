@@ -32,6 +32,25 @@ return function(env)
 		return f
 	end
 
+	-- Draws a straight stroke between two points, rotated to follow the line.  Used
+	-- for the angled strokes that make a codicon read as a real glyph instead of a
+	-- row of disconnected bars.
+	local function edgeBar(parent, x1, y1, x2, y2, thickness, col, z, rad)
+		local dx, dy = x2 - x1, y2 - y1
+		local len = math.sqrt(dx * dx + dy * dy)
+		local ang = math.deg(math.atan2(dy, dx))
+		local t = thickness or 1.4
+		local b = P.frame(parent, {
+			size = UDim2.fromOffset(len, t),
+			pos = UDim2.fromOffset((x1 + x2) / 2 - len / 2, (y1 + y2) / 2 - t / 2),
+			bg = col,
+			radius = rad,
+			zIndex = z,
+		})
+		b.Rotation = ang
+		return b
+	end
+
 	function M.codicon(parent, name, size, color, zIndex)
 		local s = size or 20
 		local col = color or theme.color.activityIcon
@@ -49,7 +68,7 @@ return function(env)
 				size = UDim2.fromOffset(s - 8, s - 7),
 				pos = UDim2.fromOffset(6, 2),
 				bg = theme.color.activityBar,
-				radius = 2,
+				radius = theme.metrics.radius.sm,
 				border = col,
 				borderWidth = 1.4,
 				zIndex = z + 2,
@@ -169,8 +188,315 @@ return function(env)
 		elseif name == "maximize" then
 			outlineBox(root, 4, 4, s - 8, s - 8, col, 1, z + 1, 1.3)
 		elseif name == "close" then
-			lineBar(root, 3, math.floor(s / 2), s - 6, 2, col, 45, z + 1)
-			lineBar(root, 3, math.floor(s / 2), s - 6, 2, col, -45, z + 1)
+			-- Thin diagonal cross spanning the glyph box.
+			local t = math.max(1.2, s * 0.1)
+			lineBar(root, 3, 3, s - 3, s - 3, t, col, 45, z + 1)
+			lineBar(root, s - 3, 3, 3, s - 3, t, col, 45, z + 1)
+		elseif name == "check" then
+			-- Tick: two strokes meeting at a low point.
+			lineBar(root, math.floor(s * 0.2), math.floor(s * 0.5), math.floor(s * 0.26), 2, col, 45, z + 1)
+			lineBar(root, math.floor(s * 0.4), math.floor(s * 0.68), math.floor(s * 0.44), 2, col, -45, z + 1)
+		elseif name == "error" then
+			-- Circled cross.
+			local r = s - 4
+			local c = outlineBox(root, 2, 2, r, r, col, math.floor(r / 2), z + 1, 1.3)
+			lineBar(c, math.floor(r / 2) - 1, 4, 2, r - 9, col, 45, z + 2)
+			lineBar(c, math.floor(r / 2) - 1, 4, 2, r - 9, col, -45, z + 2)
+		elseif name == "warning" then
+			-- Warning triangle with an exclamation bar.
+			local apexX, apexY = math.floor(s / 2), 2
+			local leftX, leftY = 2, s - 3
+			local rightX, rightY = s - 3, s - 3
+			edgeBar(root, apexX, apexY, leftX, leftY, 1.4, col, z + 1)
+			edgeBar(root, apexX, apexY, rightX, rightY, 1.4, col, z + 1)
+			edgeBar(root, leftX, leftY, rightX, rightY, 1.4, col, z + 1)
+			lineBar(root, math.floor(s / 2) - 1, s - 8, 2, 3, col, 0, z + 2)
+		elseif name == "lock" then
+			-- Closed padlock: shackle over a body block.
+			lineBar(root, math.floor(s * 0.3), 2, 2, math.floor(s * 0.26), col, 0, z + 1)
+			lineBar(root, math.floor(s * 0.7) - 2, 2, 2, math.floor(s * 0.26), col, 0, z + 1)
+			lineBar(root, math.floor(s * 0.3), 2, math.floor(s * 0.4), 2, col, 0, z + 1)
+			outlineBox(root, math.floor(s * 0.22), math.floor(s * 0.42), math.floor(s * 0.56), math.floor(s * 0.42), col, 2, z + 2, 1.3)
+		elseif name == "unlock" then
+			-- Open padlock: shackle lifted clear on the left.
+			lineBar(root, math.floor(s * 0.2), 2, 2, math.floor(s * 0.22), col, 0, z + 1)
+			lineBar(root, math.floor(s * 0.58), math.floor(s * 0.14), 2, math.floor(s * 0.2), col, 0, z + 1)
+			outlineBox(root, math.floor(s * 0.3), math.floor(s * 0.42), math.floor(s * 0.52), math.floor(s * 0.42), col, 2, z + 2, 1.3)
+		elseif name == "device" then
+			-- Phone/tablet outline with a home indicator.
+			outlineBox(root, math.floor(s * 0.26), 2, math.floor(s * 0.48), s - 4, col, 2, z + 1, 1.3)
+			lineBar(root, math.floor(s * 0.4), s - 6, math.floor(s * 0.2), 1, col, 0, z + 2)
+		elseif name == "clipboard" then
+			-- Board with a clip tab.
+			outlineBox(root, math.floor(s * 0.18), math.floor(s * 0.2), math.floor(s * 0.64), s - 4, col, 2, z + 1, 1.3)
+			outlineBox(root, math.floor(s * 0.34), 2, math.floor(s * 0.32), 4, col, 1, z + 2, 1.2)
+		elseif name == "download" then
+			-- Down arrow over a baseline.
+			lineBar(root, math.floor(s / 2) - 1, 3, 2, math.floor(s * 0.45), col, 0, z + 1)
+			lineBar(root, math.floor(s / 2) - 1, math.floor(s * 0.45), math.floor(s * 0.3), 2, col, 45, z + 1)
+			lineBar(root, math.floor(s / 2) - 1, math.floor(s * 0.45), math.floor(s * 0.3), 2, col, -45, z + 1)
+			lineBar(root, 3, s - 4, s - 6, 2, col, 0, z + 1)
+		elseif name == "upload" then
+			-- Up arrow over a baseline.
+			lineBar(root, math.floor(s / 2) - 1, math.floor(s * 0.45), 2, math.floor(s * 0.45), col, 0, z + 1)
+			lineBar(root, math.floor(s / 2) - 1, math.floor(s * 0.45), math.floor(s * 0.3), 2, col, 45, z + 1)
+			lineBar(root, math.floor(s / 2) - 1, math.floor(s * 0.45), math.floor(s * 0.3), 2, col, -45, z + 1)
+			lineBar(root, 3, s - 4, s - 6, 2, col, 0, z + 1)
+		elseif name == "snapshot" then
+			-- Camera body with a lens.
+			outlineBox(root, 2, math.floor(s * 0.3), s - 4, math.floor(s * 0.5), col, 2, z + 1, 1.3)
+			lineBar(root, math.floor(s * 0.32), math.floor(s * 0.3), math.floor(s * 0.22), 2, col, 0, z + 2)
+			local lens = outlineBox(root, math.floor(s * 0.36), math.floor(s * 0.4), math.floor(s * 0.28), math.floor(s * 0.28), col, 2, z + 2, 1.2)
+			lens.Name = "Lens"
+		elseif name == "zap" then
+			-- Lightning bolt: down-left, across, then down-left again.
+			local topX, midY, botY = math.floor(s * 0.64), math.floor(s * 0.54), s - 2
+			local midX = math.floor(s * 0.36)
+			edgeBar(root, topX, 2, midX, midY, 2, col, z + 1)
+			edgeBar(root, midX, midY, topX, midY, 2, col, z + 1)
+			edgeBar(root, topX, midY, math.floor(s * 0.34), botY, 2, col, z + 1)
+		elseif name == "shield" then
+			-- Shield outline: flat top, straight sides, pointed base.
+			local half = math.floor(s * 0.32)
+			local top = 3
+			local midY = math.floor(s * 0.55)
+			edgeBar(root, s / 2 - half, top, s / 2 + half, top, 1.4, col, z + 1)
+			edgeBar(root, s / 2 - half, top, s / 2 - half, midY, 1.4, col, z + 1)
+			edgeBar(root, s / 2 + half, top, s / 2 + half, midY, 1.4, col, z + 1)
+			edgeBar(root, s / 2 - half, midY, s / 2, s - 2, 1.4, col, z + 1)
+			edgeBar(root, s / 2 + half, midY, s / 2, s - 2, 1.4, col, z + 1)
+		elseif name == "gamepad" then
+			-- Gamepad: rounded body, d-pad cross and two buttons.
+			outlineBox(root, 2, math.floor(s * 0.3), s - 4, math.floor(s * 0.44), col, 3, z + 1, 1.3)
+			lineBar(root, math.floor(s * 0.28), math.floor(s * 0.45), 5, 1, col, 0, z + 2)
+			lineBar(root, math.floor(s * 0.28) + 2, math.floor(s * 0.45) - 2, 1, 5, col, 0, z + 2)
+			local b1 = outlineBox(root, s - 8, math.floor(s * 0.4), 3, 3, col, 1, z + 2, 1.1)
+			local b2 = outlineBox(root, s - 10, math.floor(s * 0.55), 3, 3, col, 1, z + 2, 1.1)
+			b1.Name = "BtnA"
+			b2.Name = "BtnB"
+		elseif name == "terminal" then
+			-- Shell window with a prompt chevron.
+			outlineBox(root, 2, 3, s - 4, s - 6, col, 2, z + 1, 1.3)
+			lineBar(root, 5, math.floor(s * 0.45), math.floor(s * 0.25), 2, col, 45, z + 2)
+			lineBar(root, 5, math.floor(s * 0.45), math.floor(s * 0.25), 2, col, -45, z + 2)
+			lineBar(root, math.floor(s * 0.5), math.floor(s * 0.62), math.floor(s * 0.28), 2, col, 0, z + 2)
+		elseif name == "plus" then
+			lineBar(root, math.floor(s / 2) - 1, 3, 2, s - 6, col, 0, z + 1)
+			lineBar(root, 3, math.floor(s / 2) - 1, s - 6, 2, col, 0, z + 1)
+		elseif name == "ellipsis" then
+			local d = 2
+			local o1 = outlineBox(root, 3, math.floor(s / 2) - 1, d, d, col, 1, z + 1, 1.1)
+			local o2 = outlineBox(root, math.floor(s / 2) - 1, math.floor(s / 2) - 1, d, d, col, 1, z + 1, 1.1)
+			local o3 = outlineBox(root, s - 5, math.floor(s / 2) - 1, d, d, col, 1, z + 1, 1.1)
+			o1.Name = "Dot1"
+			o2.Name = "Dot2"
+			o3.Name = "Dot3"
+		elseif name == "chevronRight" then
+			-- Disclosure triangle pointing right.
+			edgeBar(root, s * 0.38, s * 0.28, s * 0.64, s * 0.5, 1.5, col, z + 1)
+			edgeBar(root, s * 0.64, s * 0.5, s * 0.38, s * 0.72, 1.5, col, z + 1)
+		elseif name == "chevronDown" then
+			-- Disclosure triangle pointing down.
+			edgeBar(root, s * 0.28, s * 0.38, s * 0.5, s * 0.64, 1.5, col, z + 1)
+			edgeBar(root, s * 0.5, s * 0.64, s * 0.72, s * 0.38, 1.5, col, z + 1)
+		elseif name == "menu" then
+			-- Hamburger: three evenly spaced rules.
+			lineBar(root, 2, 4, s - 4, 2, col, 0, z + 1)
+			lineBar(root, 2, math.floor(s / 2) - 1, s - 4, 2, col, 0, z + 1)
+			lineBar(root, 2, s - 6, s - 4, 2, col, 0, z + 1)
+		elseif name == "resize" then
+			-- Diagonal resize handle: two opposed arrows.
+			edgeBar(root, 3, s - 3, s - 3, 3, 1.5, col, z + 1)
+			edgeBar(root, s - 7, 3, s - 3, 3, 1.5, col, z + 2)
+			edgeBar(root, s - 8, 8, s - 3, 3, 1.5, col, z + 3)
+			edgeBar(root, 3, s - 8, 8, s - 3, 1.5, col, z + 3)
+		elseif name == "sparkle" then
+			-- Four-pointed star used for AI affordances.
+			local cx, cy = s / 2, s / 2
+			local r = s * 0.42
+			edgeBar(root, cx, cy - r, cx, cy + r, 1.5, col, z + 1)
+			edgeBar(root, cx - r, cy, cx + r, cy, 1.5, col, z + 1)
+			edgeBar(root, cx - r * 0.5, cy - r * 0.5, cx + r * 0.5, cy + r * 0.5, 1.1, col, z + 2)
+			edgeBar(root, cx + r * 0.5, cy - r * 0.5, cx - r * 0.5, cy + r * 0.5, 1.1, col, z + 2)
+		elseif name == "arrowLeft" then
+			lineBar(root, s - 5, math.floor(s / 2) - 1, s - 8, 2, col, 0, z + 1)
+			lineBar(root, s - 9, math.floor(s * 0.32), math.floor(s * 0.34), 2, col, 45, z + 2)
+			lineBar(root, s - 9, math.floor(s * 0.68), math.floor(s * 0.34), 2, col, -45, z + 2)
+		elseif name == "bell" then
+			-- Notification bell.
+			local cx = s / 2
+			edgeBar(root, cx - s * 0.28, s - 6, cx - s * 0.22, 4, 1.5, col, z + 1)
+			edgeBar(root, cx + s * 0.28, s - 6, cx + s * 0.22, 4, 1.5, col, z + 1)
+			edgeBar(root, cx - s * 0.22, 4, cx + s * 0.22, 4, 1.5, col, z + 1)
+			lineBar(root, cx - s * 0.32, s - 7, s * 0.64, 1.5, col, 0, z + 2)
+			lineBar(root, cx - 1.5, s - 5, 3, 2, col, 0, z + 2)
+		elseif name == "cloud" then
+			-- Cloud outline used for sync/remote states.
+			edgeBar(root, s * 0.28, s - 6, s * 0.34, 4, 1.4, col, z + 1)
+			edgeBar(root, s * 0.34, 4, s * 0.58, 4, 1.4, col, z + 1)
+			edgeBar(root, s * 0.58, 4, s * 0.74, s - 6, 1.4, col, z + 1)
+			lineBar(root, s * 0.2, s - 6, s * 0.62, 1.5, col, 0, z + 2)
+		elseif name == "beaker" then
+			-- Test tube.
+			local cx = math.floor(s / 2)
+			lineBar(root, cx - 1, 2, 2, math.floor(s * 0.42), col, 0, z + 1)
+			edgeBar(root, cx - 1, math.floor(s * 0.42), cx - s * 0.22, s - 3, 1.4, col, z + 1)
+			edgeBar(root, cx + 1, math.floor(s * 0.42), cx + s * 0.22, s - 3, 1.4, col, z + 1)
+			lineBar(root, cx - s * 0.24, s - 3, s * 0.48, 1.5, col, 0, z + 2)
+		elseif name == "arrowRight" then
+			lineBar(root, 3, math.floor(s / 2) - 1, s - 8, 2, col, 0, z + 1)
+			lineBar(root, s - 9, math.floor(s * 0.32), math.floor(s * 0.34), 2, col, 45, z + 1)
+			lineBar(root, s - 9, math.floor(s * 0.68), math.floor(s * 0.34), 2, col, -45, z + 1)
+		elseif name == "sync" then
+			-- Circular arrow: a ring of short strokes plus an arrow head.
+			local cx, cy = s / 2, s / 2
+			local r = s * 0.31
+			local steps = 8
+			for i = 0, steps - 1 do
+				local a0 = math.rad((i / steps) * 360 - 55)
+				local a1 = math.rad(((i + 1) / steps) * 360 - 55)
+				edgeBar(root,
+					cx + r * math.cos(a0), cy + r * math.sin(a0),
+					cx + r * math.cos(a1), cy + r * math.sin(a1),
+					1.6, col, z + 1)
+			end
+			edgeBar(root, s - 6, 2, s - 6, 6, 1.6, col, z + 2)
+			edgeBar(root, s - 6, 6, s - 10, 3, 1.6, col, z + 2)
+		elseif name == "gitBranch" then
+			-- Two nodes joined by a stem.
+			local n1 = outlineBox(root, 3, 3, 4, 4, col, 2, z + 1, 1.2)
+			local n2 = outlineBox(root, s - 7, 3, 4, 4, col, 2, z + 1, 1.2)
+			local n3 = outlineBox(root, 3, s - 7, 4, 4, col, 2, z + 1, 1.2)
+			n1.Name = "Node1"
+			n2.Name = "Node2"
+			n3.Name = "Node3"
+			lineBar(root, 4, 6, 2, s - 11, col, 0, z + 1)
+			lineBar(root, 4, 6, s - 8, 2, col, 0, z + 1)
+		elseif name == "target" then
+			-- Eyedropper target: concentric rings with a crosshair.
+			local outer = outlineBox(root, 2, 2, s - 4, s - 4, col, math.floor((s - 4) / 2), z + 1, 1.3)
+			outer.Name = "Outer"
+			local inner = outlineBox(root, math.floor(s * 0.32), math.floor(s * 0.32), math.floor(s * 0.36), math.floor(s * 0.36), col, 2, z + 2, 1.2)
+			inner.Name = "Inner"
+		elseif name == "package" then
+			-- Box with a lid seam.
+			outlineBox(root, 3, 4, s - 6, s - 7, col, 2, z + 1, 1.3)
+			lineBar(root, 3, math.floor(s * 0.42), s - 6, 2, col, 0, z + 2)
+		elseif name == "key" then
+			-- Key: round bow plus a shaft with teeth.
+			local bow = outlineBox(root, 2, math.floor(s * 0.32), math.floor(s * 0.36), math.floor(s * 0.36), col, 2, z + 1, 1.3)
+			bow.Name = "Bow"
+			lineBar(root, math.floor(s * 0.36), math.floor(s / 2) - 1, math.floor(s * 0.5), 2, col, 0, z + 1)
+			lineBar(root, s - 5, math.floor(s / 2) - 1, 2, 4, col, 0, z + 2)
+		elseif name == "brush" then
+			-- Paint brush: diagonal handle plus a squared ferrule.
+			edgeBar(root, 3, s - 4, s - 10, 9, 2, col, z + 1)
+			outlineBox(root, s - 11, 2, 9, 9, col, 1, z + 2, 1.3)
+		elseif name == "gear" then
+			-- Gear: hub plus radial teeth.
+			local hub = outlineBox(root, math.floor(s * 0.28), math.floor(s * 0.28), math.floor(s * 0.44), math.floor(s * 0.44), col, 2, z + 1, 1.3)
+			hub.Name = "Hub"
+			lineBar(root, math.floor(s / 2) - 1, 1, 2, 4, col, 0, z + 2)
+			lineBar(root, math.floor(s / 2) - 1, s - 5, 2, 4, col, 0, z + 2)
+			lineBar(root, 1, math.floor(s / 2) - 1, 4, 2, col, 0, z + 2)
+			lineBar(root, s - 5, math.floor(s / 2) - 1, 4, 2, col, 0, z + 2)
+		elseif name == "wand" then
+			-- Magic wand with sparkles.
+			lineBar(root, 3, s - 5, math.floor(s * 0.6), 2, col, -45, z + 1)
+			lineBar(root, s - 8, 2, 5, 5, col, 0, z + 2)
+			lineBar(root, math.floor(s * 0.62), 3, 1, 4, col, 0, z + 2)
+			lineBar(root, math.floor(s * 0.62) + 1, 4, 4, 1, col, 0, z + 2)
+		elseif name == "flask" then
+			-- Test flask: narrow neck, sloping shoulders and a flat base.
+			local cx = math.floor(s / 2)
+			local neck = math.floor(s * 0.34)
+			local baseY = math.floor(s * 0.74)
+			local leftX = math.floor(s * 0.2)
+			local rightX = s - math.floor(s * 0.2)
+			lineBar(root, cx - 1, 2, 2, neck, col, 0, z + 1)
+			lineBar(root, cx + 1, 2, 2, neck, col, 0, z + 1)
+			edgeBar(root, cx - 1, neck, leftX, baseY, 1.4, col, z + 1)
+			edgeBar(root, cx + 1, neck, rightX, baseY, 1.4, col, z + 1)
+			edgeBar(root, leftX, baseY, rightX, baseY, 1.4, col, z + 1)
+		elseif name == "folderClosed" then
+			-- Folder with a tab.
+			lineBar(root, 2, 4, 6, 2, col, 0, z + 1)
+			outlineBox(root, 2, 6, s - 5, s - 9, col, 2, z + 1, 1.3)
+		elseif name == "goToDef" then
+			-- Arrow pointing into a bracket.
+			lineBar(root, 3, math.floor(s / 2) - 1, math.floor(s * 0.45), 2, col, 0, z + 1)
+			lineBar(root, math.floor(s * 0.45), math.floor(s * 0.36), math.floor(s * 0.26), 2, col, 45, z + 1)
+			lineBar(root, math.floor(s * 0.45), math.floor(s * 0.64), math.floor(s * 0.26), 2, col, -45, z + 1)
+			lineBar(root, s - 5, 3, 2, s - 6, col, 0, z + 2)
+		elseif name == "add" then
+			-- Plus sign.
+			local t = math.max(1.6, s * 0.11)
+			lineBar(root, s * 0.2, s * 0.5, s * 0.8, s * 0.5, t, col, z + 1)
+			lineBar(root, s * 0.5, s * 0.2, s * 0.5, s * 0.8, t, col, z + 1)
+		elseif name == "undo" then
+			-- Curved arrow sweeping counter-clockwise.
+			local r = math.floor(s * 0.32)
+			local arc = outlineBox(root, 2, math.floor(s * 0.18), r * 2, r * 2, col, r, z + 1, 1.5)
+			arc.BackgroundTransparency = 1
+			lineBar(root, 2, math.floor(s * 0.18), 2, math.floor(s * 0.44), 1.5, col, 0, z + 2)
+			lineBar(root, 2, math.floor(s * 0.44), 2, math.floor(s * 0.26), 1.5, col, 60, z + 2)
+			lineBar(root, 2, math.floor(s * 0.26), 2, math.floor(s * 0.44), 1.5, col, -60, z + 2)
+		elseif name == "redo" then
+			local r = math.floor(s * 0.32)
+			local arc = outlineBox(root, s - 2 - r * 2, math.floor(s * 0.18), r * 2, r * 2, col, r, z + 1, 1.5)
+			arc.BackgroundTransparency = 1
+			lineBar(root, s - 2, math.floor(s * 0.18), s - 2, math.floor(s * 0.44), 1.5, col, 0, z + 2)
+			lineBar(root, s - 2, math.floor(s * 0.44), s - 2, math.floor(s * 0.26), 1.5, col, -60, z + 2)
+			lineBar(root, s - 2, math.floor(s * 0.26), s - 2, math.floor(s * 0.44), 1.5, col, 60, z + 2)
+		elseif name == "run" then
+			-- Filled play triangle.
+			local g = P.label(root, {
+				size = UDim2.fromOffset(s, s),
+				text = "▶",
+				bold = true,
+				textSize = math.max(10, math.floor(s * 0.72)),
+				color = col,
+				alignX = Enum.TextXAlignment.Center,
+				zIndex = z + 1,
+			})
+			g.Name = "RunGlyph"
+		elseif name == "eye" then
+			-- Lens shape: a flattened ring.
+			local r = math.floor(s * 0.3)
+			local eye = outlineBox(root, 2, math.floor(s * 0.3), s - 4, r * 2, col, r, z + 1, 1.4)
+			eye.Name = "Eye"
+			local pupil = P.frame(root, {
+				size = UDim2.fromOffset(math.max(3, math.floor(s * 0.22)), math.max(3, math.floor(s * 0.22))),
+				pos = UDim2.fromOffset(math.floor((s - math.floor(s * 0.22)) * 0.5), math.floor(s * 0.38)),
+				bg = col,
+				radius = math.floor(s * 0.11),
+				zIndex = z + 2,
+			})
+			pupil.Name = "Pupil"
+		elseif name == "trash" then
+			-- Bin with a lid.
+			local w = math.max(5, math.floor(s * 0.56))
+			local x = math.floor((s - w) * 0.5)
+			lineBar(root, x - 2, 3, x + w + 2, 3, 1.4, col, 0, z + 1)
+			lineBar(root, x + w * 0.5 - 2, 1, x + w * 0.5 + 2, 1, 1.4, col, 0, z + 1)
+			local body = outlineBox(root, x, 4, w, s - 8, col, 1, z + 1, 1.4)
+			body.BackgroundTransparency = 1
+			lineBar(root, x + 2, 6, x + 2, s - 6, 1.2, col, 0, z + 2)
+			lineBar(root, x + w - 2, 6, x + w - 2, s - 6, 1.2, col, 0, z + 2)
+		elseif name == "listTree" then
+			-- Indented list rows.
+			lineBar(root, 2, math.floor(s * 0.24), math.floor(s * 0.3), math.floor(s * 0.24), 1.4, col, 0, z + 1)
+			lineBar(root, 2, math.floor(s * 0.5), math.floor(s * 0.3), math.floor(s * 0.5), 1.4, col, 0, z + 1)
+			lineBar(root, 2, math.floor(s * 0.76), math.floor(s * 0.3), math.floor(s * 0.76), 1.4, col, 0, z + 1)
+			lineBar(root, math.floor(s * 0.42), math.floor(s * 0.24), s - 2, math.floor(s * 0.24), 1.4, col, 0, z + 1)
+			lineBar(root, math.floor(s * 0.42), math.floor(s * 0.5), s - 2, math.floor(s * 0.5), 1.4, col, 0, z + 1)
+			lineBar(root, math.floor(s * 0.42), math.floor(s * 0.76), s - 2, math.floor(s * 0.76), 1.4, col, 0, z + 1)
+		elseif name == "comment" then
+			-- Speech bubble with a tail.
+			local body = outlineBox(root, 2, 3, s - 5, s - 9, col, 2, z + 1, 1.4)
+			body.BackgroundTransparency = 1
+			lineBar(root, 5, s - 6, 8, s - 2, 1.4, col, 0, z + 2)
+			lineBar(root, 8, s - 2, 10, s - 6, 1.4, col, 0, z + 2)
 		end
 
 		return root
@@ -233,7 +559,7 @@ return function(env)
 				size = UDim2.fromOffset(7, 3),
 				pos = UDim2.fromOffset(0, 1),
 				bg = folderCol,
-				radius = 1,
+				radius = theme.metrics.radius.xs,
 				zIndex = z + 1,
 			})
 			-- Folder body
@@ -242,7 +568,7 @@ return function(env)
 				pos = UDim2.fromOffset(0, 3),
 				bg = folderCol,
 				transparency = isExpanded and 0.32 or 0.08,
-				radius = 2,
+				radius = theme.metrics.radius.sm,
 				border = isExpanded and folderCol or nil,
 				borderWidth = isExpanded and 1.2 or nil,
 				zIndex = z + 1,
@@ -252,7 +578,7 @@ return function(env)
 					size = UDim2.fromOffset(13, 5),
 					pos = UDim2.fromOffset(1, 4),
 					bg = folderCol,
-					radius = 1,
+					radius = theme.metrics.radius.xs,
 					zIndex = z + 2,
 				})
 			end
@@ -291,7 +617,7 @@ return function(env)
 			size = UDim2.fromOffset(18, 14),
 			bg = spec.solid and col or (spec.boxed and col or nil),
 			transparency = spec.solid and 0.08 or (spec.boxed and 0.84 or 1),
-			radius = 3,
+			radius = theme.metrics.radius.md,
 			border = spec.boxed and col or nil,
 			borderWidth = spec.boxed and 1 or nil,
 			zIndex = z,
@@ -308,7 +634,7 @@ return function(env)
 			text = spec.text or spec.glyph or "≡",
 			mono = true,
 			bold = true,
-			textSize = 9,
+			textSize = theme.type.micro,
 			color = textCol,
 			alignX = Enum.TextXAlignment.Center,
 			zIndex = z + 1,

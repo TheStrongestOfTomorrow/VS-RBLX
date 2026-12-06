@@ -4,6 +4,7 @@
 return function(env)
 	local P = env.require("ui/primitives")
 	local theme = env.require("ui/theme")
+	local icons = env.require("ui/icons")
 	local overlay = env.require("ui/overlay")
 	local codeStore = env.require("runtime/code_store")
 	local providers = env.require("ai/providers")
@@ -21,7 +22,7 @@ return function(env)
 			size = UDim2.new(1, -28, 0, 40),
 			pos = UDim2.fromOffset(14, 8),
 			bg = theme.color.sideBar,
-			radius = 6,
+			radius = theme.metrics.radius.xxl,
 			border = theme.color.accent,
 			clip = true,
 			visible = false,
@@ -34,7 +35,7 @@ return function(env)
 			name = "InlineAiInput",
 			size = UDim2.new(1, -124, 0, 26),
 			pos = UDim2.fromOffset(0, 0),
-			placeholder = "✦ Ask AI to edit selection or generate code at cursor...",
+			placeholder = "Ask AI to edit selection or generate code at cursor...",
 			zIndex = 66,
 		})
 
@@ -46,9 +47,9 @@ return function(env)
 			hoverBg = theme.color.accentHover,
 			color = Color3.fromRGB(255, 255, 255),
 			bold = true,
-			text = "✦ Generate",
-			textSize = 11,
-			radius = 4,
+			text = "Generate",
+			textSize = theme.type.caption,
+			radius = theme.metrics.radius.lg,
 			zIndex = 66,
 		})
 		genBtn.BackgroundTransparency = 0
@@ -58,9 +59,9 @@ return function(env)
 			size = UDim2.fromOffset(26, 26),
 			pos = UDim2.new(1, -26, 0, 0),
 			hoverBg = theme.color.hover,
-			text = "✕",
-			textSize = 11,
-			radius = 4,
+			text = "",
+			textSize = theme.type.caption,
+			radius = theme.metrics.radius.lg,
 			zIndex = 66,
 			onClick = function()
 				root.Visible = false
@@ -76,7 +77,7 @@ return function(env)
 			mono = true,
 			wrap = true,
 			alignY = Enum.TextYAlignment.Top,
-			textSize = 11,
+			textSize = theme.type.caption,
 			color = theme.color.good,
 			text = "",
 			visible = false,
@@ -98,9 +99,9 @@ return function(env)
 			size = UDim2.fromOffset(74, 22),
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.bad,
-			text = "✕ Discard",
-			textSize = 10,
-			radius = 4,
+			text = "Discard",
+			textSize = theme.type.tiny,
+			radius = theme.metrics.radius.lg,
 			order = 1,
 			zIndex = 67,
 			onClick = function()
@@ -118,8 +119,8 @@ return function(env)
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.hover,
 			text = "◫ Diff",
-			textSize = 10,
-			radius = 4,
+			textSize = theme.type.tiny,
+			radius = theme.metrics.radius.lg,
 			order = 2,
 			zIndex = 67,
 			onClick = function()
@@ -141,9 +142,9 @@ return function(env)
 			bg = theme.color.good,
 			color = Color3.fromRGB(16, 24, 20),
 			bold = true,
-			text = "✓ Accept",
-			textSize = 10,
-			radius = 4,
+			text = "Accept",
+			textSize = theme.type.tiny,
+			radius = theme.metrics.radius.lg,
 			order = 3,
 			zIndex = 67,
 			onClick = function()
@@ -155,7 +156,7 @@ return function(env)
 						nextContent = doc.content:sub(1, replaceRange.s - 1) .. proposedText .. doc.content:sub(replaceRange.e)
 					end
 					codeStore.updateContent(doc.id, nextContent)
-					overlay.toast("✓ Accepted inline AI edit", "good", 2)
+					overlay.toast("Accepted inline AI edit", "good", 2)
 				end
 				proposedText = nil
 				previewBox.Visible = false
@@ -201,7 +202,7 @@ return function(env)
 				},
 				activeCode = selText ~= "" and selText or (doc and doc.content or ""),
 			})
-			genBtn.Text = "✦ Generate"
+			genBtn.Text = "Generate"
 
 			if not resp then
 				overlay.toast("Inline AI error: " .. tostring(err), "bad", 3)

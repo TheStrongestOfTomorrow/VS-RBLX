@@ -31,12 +31,15 @@ return function(env)
 			zIndex = 17,
 		})
 
+		-- The viewport slider only appears while the document actually
+		-- overflows; a full-height tint would wash out the minimap.
 		local slider = P.frame(root, {
 			name = "ViewportSlider",
 			size = UDim2.new(1, 0, 0, 44),
 			pos = UDim2.fromOffset(0, 0),
 			bg = theme.color.selection,
-			transparency = 0.65,
+			transparency = 0.88,
+			visible = false,
 			zIndex = 18,
 		})
 
@@ -89,9 +92,15 @@ return function(env)
 		local function updateViewport(scrollY, viewHeight, contentHeight)
 			local h = math.max(1, root.AbsoluteSize.Y)
 			local totalH = math.max(contentHeight, viewHeight, 1)
-			local fracH = util.clamp(viewHeight / totalH, 0.08, 1)
+			-- Nothing to scroll: VS Code hides the slider entirely.
+			if contentHeight <= viewHeight + 1 then
+				slider.Visible = false
+				return
+			end
+			slider.Visible = true
+			local fracH = util.clamp(viewHeight / totalH, 0.06, 1)
 			local fracY = util.clamp(scrollY / math.max(1, totalH - viewHeight), 0, 1)
-			local sliderH = math.floor(h * fracH)
+			local sliderH = math.max(12, math.floor(h * fracH))
 			local sliderY = math.floor((h - sliderH) * fracY)
 			slider.Size = UDim2.new(1, 0, 0, sliderH)
 			slider.Position = UDim2.fromOffset(0, sliderY)

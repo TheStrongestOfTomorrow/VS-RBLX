@@ -38,13 +38,14 @@ return function(env)
 			size = UDim2.new(1, 0, 0, TITLE_H),
 			zIndex = 22,
 		})
-		P.label(titleRow, {
+		P.sectionTitle(titleRow, {
+			name = "ExplorerTitle",
 			size = UDim2.new(1, -134, 1, 0),
 			pos = UDim2.fromOffset(12, 0),
 			text = "EXPLORER",
 			bold = true,
-			textSize = 11,
-			color = theme.color.muted,
+			textSize = theme.type.section,
+			color = theme.color.sidebarTitle,
 			zIndex = 23,
 		})
 
@@ -62,8 +63,8 @@ return function(env)
 			local btn = P.button(toolRow, {
 				name = name,
 				size = UDim2.fromOffset(TOOL_W, TOOL_H),
+				hoverBg = theme.color.toolbarHover,
 				text = "",
-				radius = 3,
 				order = order,
 				zIndex = 24,
 				onClick = onClick,
@@ -75,8 +76,7 @@ return function(env)
 		local function redrawToolbarIcons()
 			for _, spec in ipairs(toolBtns) do
 				spec.btn:ClearAllChildren()
-				P.corner(spec.btn, 3)
-				local ic = icons.codicon(spec.btn, spec.icon, 15, theme.color.sideBarText, 25)
+				local ic = icons.codicon(spec.btn, spec.icon, 16, theme.color.iconForeground, 25)
 				ic.Position = UDim2.fromOffset(touchTargets and 8 or 4, touchTargets and 9 or 3)
 			end
 		end
@@ -95,18 +95,18 @@ return function(env)
 			local n = codeStore.saveAll()
 			overlay.toast(string.format("Saved %d file(s) to disk", n), "good", 2)
 		end)
-		P.button(toolRow, {
+		local bundleBtn = P.button(toolRow, {
 			name = "BundleProjectBtn",
 			size = UDim2.fromOffset(TOOL_W, TOOL_H),
-			text = "📦",
-			textSize = 12,
-			radius = 3,
+			hoverBg = theme.color.toolbarHover,
+			text = "",
 			order = 5,
 			zIndex = 24,
 			onClick = function()
 				commands.run("workspace.bundle")
 			end,
 		})
+		toolBtns[#toolBtns + 1] = { btn = bundleBtn, icon = "package" }
 		redrawToolbarIcons()
 
 		local scroll = P.scroll(root, {
@@ -123,18 +123,17 @@ return function(env)
 			name = "OpenEditorsHeader",
 			size = UDim2.new(1, 0, 0, ROW_H),
 			bg = theme.color.sideBarHeader,
-			hoverBg = theme.color.hover,
+			hoverBg = theme.color.listHover,
 			text = "",
 			order = 1,
 			zIndex = 23,
 		})
-		local openHeaderLbl = P.label(openHeader, {
-			size = UDim2.new(1, -12, 1, 0),
-			pos = UDim2.fromOffset(8, 0),
-			text = "▾ OPEN EDITORS",
+		local openChevron, openCaption = P.sectionHeaderParts(openHeader, {
+			text = "OPEN EDITORS",
+			expanded = true,
+			height = ROW_H,
 			bold = true,
-			textSize = 11,
-			color = theme.color.sideBarText,
+			color = theme.color.sectionTitle,
 			zIndex = 24,
 		})
 
@@ -154,14 +153,12 @@ return function(env)
 			order = 3,
 			zIndex = 23,
 		})
-		local wsHeaderLbl = P.label(wsHeader, {
-			size = UDim2.new(1, -12, 1, 0),
-			pos = UDim2.fromOffset(8, 0),
-			text = "▾ WORKSPACE: " .. workspaceFs.activeName:upper(),
+		local wsChevron, wsCaption = P.sectionHeaderParts(wsHeader, {
+			text = "WORKSPACE: " .. workspaceFs.activeName:upper(),
+			expanded = true,
+			height = ROW_H,
 			bold = true,
-			textSize = 11,
-			color = theme.color.sideBarText,
-			truncate = true,
+			color = theme.color.sectionTitle,
 			zIndex = 24,
 		})
 
@@ -184,29 +181,45 @@ return function(env)
 		local gameBtn = P.button(gameHeader, {
 			name = "GameTreeToggle",
 			size = UDim2.new(1, -58, 1, 0),
-			hoverBg = theme.color.hover,
+			hoverBg = theme.color.listHover,
 			alignX = Enum.TextXAlignment.Left,
-			bold = true,
-			textSize = 11,
-			color = theme.color.sideBarText,
-			text = "  ▸ ROBLOX DATAMODEL",
+			text = "",
 			zIndex = 24,
 		})
-		P.button(gameHeader, {
+		local gameChevron, gameCaption = P.sectionHeaderParts(gameBtn, {
+			text = "ROBLOX DATAMODEL",
+			expanded = false,
+			height = ROW_H,
+			bold = true,
+			color = theme.color.sectionTitle,
+			zIndex = 25,
+		})
+		local pickBtn = P.button(gameHeader, {
 			name = "DataModelEyedropperBtn",
 			size = UDim2.fromOffset(touchTargets and 58 or 52, touchTargets and 30 or 18),
 			pos = UDim2.new(1, touchTargets and -62 or -56, 0, touchTargets and 2 or 2),
-			bg = theme.color.accent,
-			hoverBg = theme.color.accentHover,
-			color = Color3.fromRGB(255, 255, 255),
-			bold = true,
-			text = "🎯 Pick",
-			textSize = 10,
-			radius = 3,
+			hoverBg = theme.color.listHover,
+			text = "",
 			zIndex = 25,
 			onClick = function()
 				commands.run("roblox.pickInstance")
 			end,
+		})
+		local pickGlyph = P.frame(pickBtn, {
+			name = "PickGlyph",
+			size = UDim2.fromOffset(14, 14),
+			pos = UDim2.fromOffset(4, touchTargets and 8 or 2),
+			zIndex = 26,
+		})
+		icons.codicon(pickGlyph, "target", 14, theme.color.iconForeground, 26)
+		P.label(pickBtn, {
+			name = "PickLabel",
+			size = UDim2.fromOffset(34, touchTargets and 30 or 18),
+			pos = UDim2.fromOffset(20, 0),
+			text = "Pick",
+			textSize = theme.type.caption,
+			color = theme.color.iconForeground,
+			zIndex = 26,
 		})
 
 		local gameContainer = P.frame(scroll, {
@@ -230,26 +243,27 @@ return function(env)
 			P.label(card, {
 				size = UDim2.new(1, -28, 0, 20),
 				bold = true,
-				textSize = 13,
+				textSize = theme.type.body,
 				color = theme.color.tabActiveText,
-				text = "🔧 Live Property Tweaker — " .. tostring(inst.Name) .. " (" .. clsName .. ")",
+				text = "Live Property Tweaker — " .. tostring(inst.Name) .. " (" .. clsName .. ")",
 				truncate = true,
 				zIndex = 232,
 			})
-			P.button(card, {
+			local tweakerClose = P.button(card, {
 				size = UDim2.fromOffset(24, 22),
 				pos = UDim2.new(1, -24, 0, 0),
-				text = "✕",
-				radius = 4,
+				text = "",
+				radius = theme.metrics.radius.xs,
 				zIndex = 232,
 				onClick = function() overlay.closeModal() end,
 			})
+			icons.codicon(tweakerClose, "close", 14, theme.color.sideBarText, 233)
 
 			P.label(card, {
 				size = UDim2.new(1, 0, 0, 16),
 				pos = UDim2.fromOffset(0, 22),
 				mono = true,
-				textSize = 10,
+				textSize = theme.type.tiny,
 				color = theme.color.accent,
 				text = luauPath,
 				truncate = true,
@@ -279,7 +293,7 @@ return function(env)
 				P.label(row, {
 					size = UDim2.fromOffset(118, 26),
 					mono = true,
-					textSize = 11,
+					textSize = theme.type.caption,
 					color = theme.color.sideBarText,
 					text = pName,
 					truncate = true,
@@ -290,7 +304,7 @@ return function(env)
 						size = UDim2.new(1, -124, 1, 0),
 						pos = UDim2.fromOffset(122, 0),
 						mono = true,
-						textSize = 11,
+						textSize = theme.type.caption,
 						color = theme.color.muted,
 						text = pVal,
 						truncate = true,
@@ -312,8 +326,8 @@ return function(env)
 						bg = theme.color.inputBg,
 						hoverBg = theme.color.accent,
 						text = "Apply",
-						textSize = 10,
-						radius = 3,
+						textSize = theme.type.tiny,
+						radius = theme.metrics.radius.md,
 						zIndex = 234,
 						onClick = function()
 							local okS, msg = robloxExplorer.setPropertyLive(inst, pName, vBox.Text)
@@ -343,9 +357,9 @@ return function(env)
 					bg = theme.color.good,
 					color = Color3.fromRGB(16, 24, 20),
 					bold = true,
-					text = "⚡ Generate Remote Luau",
-					textSize = 10,
-					radius = 4,
+					text = "Generate Remote Luau",
+					textSize = theme.type.tiny,
+					radius = theme.metrics.radius.lg,
 					order = 1,
 					zIndex = 233,
 					onClick = function()
@@ -367,8 +381,8 @@ return function(env)
 				color = Color3.fromRGB(255, 255, 255),
 				bold = true,
 				text = "Open in Editor Tab",
-				textSize = 10,
-				radius = 4,
+				textSize = theme.type.tiny,
+				radius = theme.metrics.radius.lg,
 				order = 2,
 				zIndex = 233,
 				onClick = function()
@@ -408,11 +422,9 @@ return function(env)
 					})
 					local mainBtn = P.button(row, {
 						size = UDim2.new(1, -42, 1, 0),
-						hoverBg = theme.color.hover,
+						hoverBg = theme.color.listHover,
 						alignX = Enum.TextXAlignment.Left,
-						textSize = 11,
-						color = ch.isScript and theme.color.accent or theme.color.sideBarText,
-						text = string.rep("   ", depth) .. (ch.isScript and "📜 " or (ch.hasChildren and "▸ " or "  ")) .. ch.name .. " (" .. ch.className .. ")",
+						text = "",
 						zIndex = 25,
 						onClick = function()
 							if ch.isScript then
@@ -426,16 +438,36 @@ return function(env)
 							end
 						end,
 					})
-					mainBtn.TextTruncate = Enum.TextTruncate.AtEnd
+					local indentPx = 8 + depth * 12
+					local glyph = P.frame(mainBtn, {
+						name = "Glyph",
+						size = UDim2.fromOffset(14, 14),
+						pos = UDim2.fromOffset(indentPx, math.floor((ROW_H - 14) * 0.5)),
+						zIndex = 26,
+					})
+					if ch.isScript then
+						icons.codicon(glyph, "terminal", 14, theme.color.accent, 26)
+					elseif ch.hasChildren then
+						icons.codicon(glyph, expandedInstances[ch.instance] and "chevronDown" or "chevronRight", 14, theme.color.iconMuted, 26)
+					else
+						icons.codicon(glyph, "package", 14, theme.color.iconMuted, 26)
+					end
+					P.label(mainBtn, {
+						size = UDim2.new(1, -(indentPx + 52), 1, 0),
+						pos = UDim2.fromOffset(indentPx + 18, 0),
+						text = ch.name .. " (" .. ch.className .. ")",
+						textSize = theme.type.body,
+						color = ch.isScript and theme.color.accent or theme.color.sideBarText,
+						truncate = true,
+						zIndex = 26,
+					})
 
-					-- Copy Luau Path (`📋`)
-					P.button(row, {
+					-- Copy Luau Path
+					local copyBtn = P.button(row, {
 						name = "CopyPath_" .. ch.name,
 						size = UDim2.fromOffset(touchTargets and 24 or 18, touchTargets and 24 or 18),
 						pos = UDim2.new(1, touchTargets and -46 or -40, 0, touchTargets and 5 or 1),
-						text = "📋",
-						textSize = 10,
-						radius = 2,
+						text = "",
 						zIndex = 26,
 						onClick = function()
 							local lp = robloxExplorer.luauPathOf(ch.instance)
@@ -443,21 +475,20 @@ return function(env)
 							overlay.toast("Copied Luau path: " .. lp, "good", 2.2)
 						end,
 					})
+					icons.codicon(copyBtn, "clipboard", 14, theme.color.iconMuted, 27)
 
-					-- Inspect Properties (`ℹ`)
-					P.button(row, {
+					-- Inspect Properties
+					local inspectBtn = P.button(row, {
 						name = "InspectInst_" .. ch.name,
 						size = UDim2.fromOffset(touchTargets and 24 or 18, touchTargets and 24 or 18),
 						pos = UDim2.new(1, touchTargets and -26 or -20, 0, touchTargets and 5 or 1),
-						text = "ℹ",
-						textSize = 10,
-						color = theme.color.accent,
-						radius = 2,
+						text = "",
 						zIndex = 26,
 						onClick = function()
 							openInstanceInspector(ch.instance)
 						end,
 					})
+					icons.codicon(inspectBtn, "goToDef", 14, theme.color.iconMuted, 27)
 
 					if expandedInstances[ch.instance] then
 						walkInst(ch.instance, ch.name, depth + 1)
@@ -468,20 +499,34 @@ return function(env)
 			for _, rootSvc in ipairs(robloxExplorer.rootServices()) do
 				ord = ord + 1
 				local svcInst = rootSvc.instance
-				P.button(gameContainer, {
+				local svcBtn = P.button(gameContainer, {
 					size = UDim2.new(1, 0, 0, ROW_H),
-					hoverBg = theme.color.hover,
+					hoverBg = theme.color.listHover,
 					alignX = Enum.TextXAlignment.Left,
-					bold = true,
-					textSize = 11,
-					color = theme.color.sideBarText,
-					text = "  " .. (expandedInstances[svcInst] and "▾ " or "▸ ") .. rootSvc.name,
+					text = "",
 					order = ord,
 					zIndex = 24,
 					onClick = function()
 						expandedInstances[svcInst] = not expandedInstances[svcInst]
 						renderGameTree()
 					end,
+				})
+				local svcGlyph = P.frame(svcBtn, {
+					name = "Glyph",
+					size = UDim2.fromOffset(14, 14),
+					pos = UDim2.fromOffset(8, math.floor((ROW_H - 14) * 0.5)),
+					zIndex = 25,
+				})
+				icons.codicon(svcGlyph, expandedInstances[svcInst] and "chevronDown" or "chevronRight", 14, theme.color.iconMuted, 25)
+				P.label(svcBtn, {
+					size = UDim2.new(1, -40, 1, 0),
+					pos = UDim2.fromOffset(26, 0),
+					text = rootSvc.name,
+					bold = true,
+					textSize = theme.type.body,
+					color = theme.color.sideBarText,
+					truncate = true,
+					zIndex = 25,
 				})
 				if expandedInstances[svcInst] then
 					walkInst(svcInst, rootSvc.name, 2)
@@ -491,7 +536,8 @@ return function(env)
 
 		gameBtn.Activated:Connect(function()
 			gameExpanded = not gameExpanded
-			gameBtn.Text = gameExpanded and "  ▾ ROBLOX DATAMODEL" or "  ▸ ROBLOX DATAMODEL"
+			gameChevron:ClearAllChildren()
+			icons.codicon(gameChevron, gameExpanded and "chevronDown" or "chevronRight", 14, theme.color.iconMuted, 26)
 			gameContainer.Visible = gameExpanded
 			renderGameTree()
 		end)
@@ -499,8 +545,9 @@ return function(env)
 		local function renderOpenEditors()
 			openList:ClearAllChildren()
 			openList.Visible = openExpanded
-			local arrow = openExpanded and "▾" or "▸"
-			openHeaderLbl.Text = string.format("%s OPEN EDITORS (%d)", arrow, #codeStore.tabs)
+			openCaption.Text = string.format("OPEN EDITORS (%d)", #codeStore.tabs)
+			openChevron:ClearAllChildren()
+			icons.codicon(openChevron, openExpanded and "chevronDown" or "chevronRight", 14, theme.color.iconMuted, 25)
 			if not openExpanded then return end
 
 			P.list(openList, Enum.FillDirection.Vertical, 1)
@@ -510,8 +557,8 @@ return function(env)
 				local row = P.button(openList, {
 					name = "OpenEditor_" .. tab.title,
 					size = UDim2.new(1, 0, 0, ROW_H),
-					bg = isCur and theme.color.listActive or nil,
-					hoverBg = theme.color.hover,
+					bg = isCur and theme.color.listActiveSelection or nil,
+					hoverBg = theme.color.listHover,
 					text = "",
 					order = idx,
 					zIndex = 24,
@@ -525,7 +572,7 @@ return function(env)
 					text = tab.dirty and "●" or "✕",
 					textSize = tab.dirty and 10 or 9,
 					color = tab.dirty and theme.color.tabActiveText or theme.color.muted,
-					radius = 2,
+					radius = theme.metrics.radius.sm,
 					zIndex = 25,
 					onClick = function() codeStore.requestClose(tab.id) end,
 				})
@@ -535,7 +582,7 @@ return function(env)
 					size = UDim2.new(1, -50, 1, 0),
 					pos = UDim2.fromOffset(46, 0),
 					text = tab.title,
-					textSize = 12,
+					textSize = theme.type.body,
 					color = isCur and theme.color.tabActiveText or theme.color.sideBarText,
 					truncate = true,
 					zIndex = 25,
@@ -550,7 +597,7 @@ return function(env)
 
 		codeStore.changed:connect(renderOpenEditors)
 		workspaceFs.changed:connect(function()
-			wsHeaderLbl.Text = "▾ WORKSPACE: " .. workspaceFs.activeName:upper()
+			wsCaption.Text = "WORKSPACE: " .. workspaceFs.activeName:upper()
 		end)
 		theme.changed:connect(function()
 			openHeader.BackgroundColor3 = theme.color.sideBarHeader

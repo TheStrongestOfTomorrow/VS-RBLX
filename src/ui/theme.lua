@@ -508,10 +508,13 @@ return function(env)
 		return fallback
 	end
 
+	-- Font stack: prefer Roblox's neutral grotesque faces and only fall back to the
+	-- rounded Gotham family last.  Gotham's geometric, friendly letterforms are what
+	-- made older clients (no BuilderSans) read as a toy UI instead of VS Code.
 	M.font = {
-		ui = resolveFont({ "BuilderSans", "Gotham", "SourceSans" }, Enum.Font.SourceSans),
-		uiMedium = resolveFont({ "BuilderSansMedium", "GothamMedium", "SourceSansSemibold" }, Enum.Font.SourceSans),
-		uiBold = resolveFont({ "BuilderSansBold", "GothamBold", "SourceSansBold" }, Enum.Font.SourceSans),
+		ui = resolveFont({ "BuilderSans", "SourceSans", "NotoSans", "Gotham" }, Enum.Font.SourceSans),
+		uiMedium = resolveFont({ "BuilderSansMedium", "SourceSansSemibold", "NotoSansSemibold", "GothamMedium" }, Enum.Font.SourceSans),
+		uiBold = resolveFont({ "BuilderSansBold", "SourceSansBold", "NotoSansBold", "GothamBold" }, Enum.Font.SourceSans),
 		mono = resolveFont({ "RobotoMono", "Code", "Ubuntu" }, Enum.Font.Code),
 	}
 
@@ -525,6 +528,82 @@ return function(env)
 		editorLineHeight = 20,
 		uiFont = 13,
 		smallFont = 11,
+	}
+
+	-- ---------------------------------------------------------------------
+	-- Design tokens
+	--
+	-- Vanilla VS Code is a *flat*, dense, typographically restrained UI.  The
+	-- numbers below encode that: a single 4px spacing grid, near-square
+	-- corners, one 13px body size and a small set of semantic sizes.  Every
+	-- panel derives its geometry from these tokens instead of hard-coding
+	-- values, which is what keeps the workbench coherent.
+	-- ---------------------------------------------------------------------
+	M.metrics = {
+		-- 4px spacing grid (VS Code's rhythm).
+		space = {
+			none = 0,
+			xxs = 2,
+			xs = 4,
+			sm = 6,
+			md = 8,
+			lg = 12,
+			xl = 16,
+			xxl = 24,
+		},
+		-- VS Code is almost entirely square.  Only overlays and pills round.
+		radius = {
+			none = 0,
+			xs = 1,
+			sm = 2,
+			md = 3,
+			lg = 4,
+			xl = 5,
+			xxl = 6,
+			pill = 999,
+		},
+		-- Hairlines everywhere; focus rings are a single crisp pixel.
+		border = {
+			thin = 1,
+			focus = 1,
+		},
+		-- Icon box sizes used by the codicon library.
+		icon = {
+			xs = 12,
+			sm = 14,
+			md = 16,
+			lg = 20,
+			xl = 24,
+		},
+		-- Control heights (mouse) and the finger-sized touch variants.
+		control = {
+			row = 22,
+			rowTouch = 44,
+			button = 22,
+			buttonTouch = 44,
+			input = 24,
+			inputTouch = 44,
+			toolbar = 22,
+		},
+		-- Sidebar / tree indentation step.
+		indent = 8,
+	}
+
+	-- Typographic scale.  `section` is the uppercase 11px label VS Code uses
+	-- for "EXPLORER", "OPEN EDITORS", "PROBLEMS" and friends.
+	M.type = {
+		micro = 9,
+		tiny = 10,
+		display = 22,
+		caption = 11,
+		section = 11,
+		small = 12,
+		body = 13,
+		title = 15,
+		tab = 13,
+		breadcrumb = 12,
+		status = 12,
+		editor = 14,
 	}
 
 	local THEME_ORDER = {
@@ -627,6 +706,48 @@ return function(env)
 		for k, v in pairs(pal.syntax) do
 			M.syntax[k] = v
 		end
+		-- Derived VS Code semantic tokens.  These are derived instead of authored so
+		-- every palette inherits the same flat, square-edged VS Code surface rules.
+		M.color.focusBorder = M.color.inputFocus
+		M.color.panelBorder = M.color.border
+		M.color.widgetBorder = M.color.inputBorder
+		M.color.chipBg = M.color.hover
+		M.color.badgeBg = M.color.accent
+		M.color.badgeText = M.color.statusBarText
+		M.color.overlayBackdrop = Color3.new(0, 0, 0)
+		M.color.overlayBackdropTransparency = 0.45
+		M.color.toastBg = M.color.panelBg
+		M.color.toastBorder = M.color.border
+		M.color.toastShadow = M.color.border
+
+		-- Additional VS Code workbench roles, derived from the palette so custom
+		-- themes inherit them without having to author each one.
+		M.color.foreground = M.color.editorText
+		M.color.description = M.color.muted
+		M.color.disabled = M.color.isLight and Color3.fromHex("#8b8b8b") or Color3.fromHex("#5a5a5a")
+		M.color.listHover = M.color.hover
+		M.color.listActiveSelection = M.color.listActive
+		M.color.listInactiveSelection = M.color.sideBarHeader
+		M.color.widgetBg = M.color.dropdownBg
+		M.color.widgetShadow = Color3.new(0, 0, 0)
+		M.color.buttonBg = M.color.accent
+		M.color.buttonHoverBg = M.color.accentHover
+		M.color.buttonSecondaryBg = M.color.inputBg
+		M.color.buttonSecondaryHoverBg = M.color.hover
+		M.color.inputPlaceholder = M.color.muted
+		M.color.pickerGroupBorder = M.color.border
+		M.color.treeIndentGuide = M.color.border
+		M.color.link = M.color.isLight and Color3.fromHex("#005fb8") or Color3.fromHex("#3794ff")
+		M.color.linkHover = M.color.isLight and Color3.fromHex("#0258a8") or Color3.fromHex("#4daafc")
+		M.color.preformat = M.color.isLight and Color3.fromHex("#7a00b3") or Color3.fromHex("#d7ba7d")
+		M.color.errorForeground = M.color.bad
+		M.color.iconForeground = M.color.sideBarText
+		M.color.iconMuted = M.color.muted
+		M.color.sidebarTitle = M.color.sideBarText
+		M.color.sectionTitle = M.color.sideBarText
+		M.color.toolbarHover = M.color.hover
+		M.color.toolbarActive = M.color.accent
+		M.color.splitHorizontal = M.color.border
 		local fontSz = util.clamp(tonumber(config.get("editor.fontSize", 14)) or 14, 11, 24)
 		M.sizes.editorFont = fontSz
 		M.sizes.editorLineHeight = math.floor(fontSz * 1.42 + 0.5)

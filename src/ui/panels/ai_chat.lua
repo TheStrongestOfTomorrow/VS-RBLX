@@ -7,6 +7,7 @@
 return function(env)
 	local P = env.require("ui/primitives")
 	local theme = env.require("ui/theme")
+	local icons = env.require("ui/icons")
 	local overlay = env.require("ui/overlay")
 	local config = env.require("runtime/config")
 	local codeStore = env.require("runtime/code_store")
@@ -29,30 +30,31 @@ return function(env)
 
 		P.label(card, {
 			size = UDim2.new(1, -28, 0, 20),
-			text = "🔑 AI Provider & Endpoint Settings",
+			text = "AI Provider & Endpoint Settings",
 			bold = true,
-			textSize = 13,
+			textSize = theme.type.body,
 			color = theme.color.tabActiveText,
 			zIndex = 232,
 		})
-		P.button(card, {
+		local apiCloseBtn = P.button(card, {
 			size = UDim2.fromOffset(24, 22),
 			pos = UDim2.new(1, -24, 0, 0),
-			text = "✕",
-			radius = 4,
+			text = "",
+			radius = theme.metrics.radius.xs,
 			zIndex = 232,
 			onClick = function() overlay.closeModal() end,
 		})
+		icons.codicon(apiCloseBtn, "close", 14, theme.color.sideBarText, 233)
 
 		local vaultNote = cryptoVault.isEncrypted()
-			and (cryptoVault.isUnlocked() and "🔓 Stored inside Zero-Knowledge Master Vault (`vault.enc`)." or "🔒 Master Vault is LOCKED — unlock via 🔐 first to save keys.")
-			or "Stored locally (click 🔐 in Topbar anytime to enable Zero-Knowledge Vault encryption)."
+			and (cryptoVault.isUnlocked() and "Stored inside Zero-Knowledge Master Vault (`vault.enc`)." or "Master Vault is LOCKED — unlock it first to save keys.")
+			or "Stored locally (enable Zero-Knowledge Vault encryption from the Title Bar anytime)."
 
 		P.label(card, {
 			size = UDim2.new(1, 0, 0, 18),
 			pos = UDim2.fromOffset(0, 24),
 			text = "Provider: " .. p.name .. "  ·  Model: " .. providers.activeModel(),
-			textSize = 11,
+			textSize = theme.type.caption,
 			color = theme.color.accent,
 			truncate = true,
 			zIndex = 232,
@@ -61,7 +63,7 @@ return function(env)
 			size = UDim2.new(1, 0, 0, 18),
 			pos = UDim2.fromOffset(0, 42),
 			text = vaultNote,
-			textSize = 10,
+			textSize = theme.type.tiny,
 			color = theme.color.muted,
 			truncate = true,
 			zIndex = 232,
@@ -102,22 +104,22 @@ return function(env)
 			size = UDim2.new(1, 0, 0, 18),
 			pos = UDim2.fromOffset(0, 136),
 			text = "",
-			textSize = 11,
+			textSize = theme.type.caption,
 			color = theme.color.bad,
 			truncate = true,
 			zIndex = 232,
 		})
 
 		local pool = providers.apiKeyPoolStatus(p.id)
-		P.label(card, { size = UDim2.new(1, 0, 0, 16), pos = UDim2.fromOffset(0, 178), text = "Optional explicit key pool (up to 5); keys stay masked and rotate only after rate limits.", textSize = 9, color = theme.color.muted, truncate = true, zIndex = 233 })
-		P.button(card, { name = "AiKeyPoolManageBtn", size = UDim2.fromOffset(174, 24), pos = UDim2.fromOffset(0, 198), bg = theme.color.inputBg, text = pool.enabled and ("Manage pool · " .. tostring(pool.count) .. " keys") or "Set provider key pool…", textSize = 9, radius = 3, zIndex = 233, onClick = function()
+		P.label(card, { size = UDim2.new(1, 0, 0, 16), pos = UDim2.fromOffset(0, 178), text = "Optional explicit key pool (up to 5); keys stay masked and rotate only after rate limits.", textSize = theme.type.micro, color = theme.color.muted, truncate = true, zIndex = 233 })
+		P.button(card, { name = "AiKeyPoolManageBtn", size = UDim2.fromOffset(174, 24), pos = UDim2.fromOffset(0, 198), bg = theme.color.inputBg, text = pool.enabled and ("Manage pool · " .. tostring(pool.count) .. " keys") or "Set provider key pool…", textSize = theme.type.micro, radius = theme.metrics.radius.md, zIndex = 233, onClick = function()
 			overlay.prompt({ title = "Provider key pool", placeholder = "key-one, key-two (max 5)", onConfirm = function(value)
 				local keys = {}; for item in tostring(value or ""):gmatch("[^,]+") do keys[#keys + 1] = util.trim(item) end
 				local ok, err = providers.setApiKeyPool(p.id, keys, true)
 				if ok then overlay.toast("Provider key pool enabled; configured secrets stay hidden", "good", 3) else overlay.toast(tostring(err), "warn", 3) end
 			end })
 		end })
-		P.button(card, { name = "AiKeyPoolDisableBtn", size = UDim2.fromOffset(92, 24), pos = UDim2.fromOffset(180, 198), bg = theme.color.sideBar, text = "Disable pool", textSize = 9, radius = 3, zIndex = 233, onClick = function() providers.setApiKeyPoolEnabled(false); overlay.toast("Provider key pool disabled", "info", 2) end })
+		P.button(card, { name = "AiKeyPoolDisableBtn", size = UDim2.fromOffset(92, 24), pos = UDim2.fromOffset(180, 198), bg = theme.color.sideBar, text = "Disable pool", textSize = theme.type.micro, radius = theme.metrics.radius.md, zIndex = 233, onClick = function() providers.setApiKeyPoolEnabled(false); overlay.toast("Provider key pool disabled", "info", 2) end })
 
 		local btnRow = P.frame(card, {
 			size = UDim2.new(1, 0, 0, 28),
@@ -127,14 +129,16 @@ return function(env)
 		P.list(btnRow, Enum.FillDirection.Horizontal, 6, Enum.HorizontalAlignment.Right)
 
 		if cryptoVault.isEncrypted() and not cryptoVault.isUnlocked() then
-			local unlockBtn = P.button(btnRow, {
+			local unlockBtn = P.iconTextButton(btnRow, {
 				size = UDim2.fromOffset(118, 26),
 				bg = theme.color.warn,
 				color = Color3.fromRGB(20, 20, 20),
+				iconColor = Color3.fromRGB(20, 20, 20),
+				icon = "lock",
 				bold = true,
-				text = "🔒 Unlock Vault",
-				textSize = 11,
-				radius = 4,
+				text = "Unlock Vault",
+				textSize = theme.type.caption,
+				radius = theme.metrics.radius.xs,
 				order = 1,
 				zIndex = 233,
 				onClick = function()
@@ -152,8 +156,8 @@ return function(env)
 			color = Color3.fromRGB(255, 255, 255),
 			bold = true,
 			text = "Save AI Settings",
-			textSize = 11,
-			radius = 4,
+			textSize = theme.type.caption,
+			radius = theme.metrics.radius.lg,
 			order = 2,
 			zIndex = 233,
 			onClick = function()
@@ -212,10 +216,10 @@ return function(env)
 			hoverBg = theme.color.hover,
 			text = "",
 			bold = true,
-			textSize = 10,
+			textSize = theme.type.tiny,
 			color = theme.color.tabActiveText,
 			truncate = true,
-			radius = 3,
+			radius = theme.metrics.radius.md,
 			zIndex = 22,
 		})
 
@@ -228,7 +232,7 @@ return function(env)
 
 		local function refreshThreadLabel()
 			local current = agentLoop.currentThread()
-			threadBtn.Text = "✦ " .. (current and current.title or "AI Chat") .. " ▾"
+			threadBtn.Text = (current and current.title or "AI Chat")
 		end
 
 		local function showThreadResults(matches, x, y)
@@ -259,7 +263,7 @@ return function(env)
 				size = UDim2.new(1, 0, 0, 20),
 				text = "THREAD GOALS & CONTEXT",
 				bold = true,
-				textSize = 12,
+				textSize = theme.type.small,
 				color = theme.color.tabActiveText,
 				zIndex = 232,
 			})
@@ -267,7 +271,7 @@ return function(env)
 				size = UDim2.new(1, 0, 0, 18),
 				pos = UDim2.fromOffset(0, 22),
 				text = "Saved only in this chat; included as planning context.",
-				textSize = 10,
+				textSize = theme.type.tiny,
 				color = theme.color.muted,
 				truncate = true,
 				zIndex = 232,
@@ -292,7 +296,7 @@ return function(env)
 					P.label(goalScroll, {
 						size = UDim2.new(1, 0, 0, 36),
 						text = "No goals yet. Add a goal with a concrete completion check.",
-						textSize = 10,
+						textSize = theme.type.tiny,
 						color = theme.color.muted,
 						wrap = true,
 						zIndex = 233,
@@ -303,7 +307,7 @@ return function(env)
 						name = "AiGoal_" .. goal.id,
 					size = UDim2.new(1, 0, 0, 74),
 						bg = theme.color.inputBg,
-					radius = 4,
+					radius = theme.metrics.radius.lg,
 						order = index,
 						zIndex = 233,
 					})
@@ -311,7 +315,7 @@ return function(env)
 						size = UDim2.new(1, -8, 0, 18),
 						pos = UDim2.fromOffset(4, 2),
 						text = "[" .. goal.status .. "] " .. goal.text,
-						textSize = 10,
+						textSize = theme.type.tiny,
 						color = goal.status == "blocked" and theme.color.bad or theme.color.tabActiveText,
 						truncate = true,
 						zIndex = 234,
@@ -320,7 +324,7 @@ return function(env)
 						size = UDim2.new(1, -8, 0, 14),
 						pos = UDim2.fromOffset(4, 20),
 						text = goal.status == "blocked" and ("Blocker: " .. goal.blocker) or (goal.criteria ~= "" and ("Done when: " .. goal.criteria) or "No completion criteria set"),
-						textSize = 9,
+						textSize = theme.type.micro,
 						color = theme.color.muted,
 						truncate = true,
 						zIndex = 234,
@@ -332,8 +336,8 @@ return function(env)
 						pos = UDim2.fromOffset(4, 44),
 						bg = theme.color.sideBar,
 						text = goal.status == "done" and "Reopen" or "Next status",
-						textSize = 9,
-						radius = 3,
+						textSize = theme.type.micro,
+						radius = theme.metrics.radius.md,
 						zIndex = 235,
 						onClick = function()
 							local ok, err = agentLoop.updateGoal(goal.id, stateOrder[goal.status])
@@ -347,8 +351,8 @@ return function(env)
 						pos = UDim2.fromOffset(96, 44),
 						bg = theme.color.sideBar,
 						text = goal.status == "blocked" and "Unblock" or "Block…",
-						textSize = 9,
-						radius = 3,
+						textSize = theme.type.micro,
+						radius = theme.metrics.radius.md,
 						zIndex = 235,
 						onClick = function()
 							if goal.status == "blocked" then
@@ -373,8 +377,8 @@ return function(env)
 						pos = UDim2.fromOffset(168, 44),
 						bg = theme.color.sideBar,
 						text = "Remove",
-						textSize = 9,
-						radius = 3,
+						textSize = theme.type.micro,
+						radius = theme.metrics.radius.md,
 						zIndex = 235,
 						onClick = function()
 							overlay.confirm({
@@ -402,8 +406,8 @@ return function(env)
 				size = UDim2.fromOffset(86, 28),
 				bg = theme.color.accent,
 				text = "+ Goal",
-				textSize = 10,
-				radius = 3,
+				textSize = theme.type.tiny,
+				radius = theme.metrics.radius.md,
 				zIndex = 236,
 				onClick = function()
 					overlay.prompt({
@@ -429,8 +433,8 @@ return function(env)
 				pos = UDim2.fromOffset(90, 0),
 				bg = theme.color.sideBar,
 				text = "Context note…",
-				textSize = 10,
-				radius = 3,
+				textSize = theme.type.tiny,
+				radius = theme.metrics.radius.md,
 				zIndex = 236,
 				onClick = function()
 					overlay.prompt({
@@ -451,8 +455,8 @@ return function(env)
 				pos = UDim2.new(1, -54, 0, 0),
 				bg = theme.color.sideBar,
 				text = "Close",
-				textSize = 10,
-				radius = 3,
+				textSize = theme.type.tiny,
+				radius = theme.metrics.radius.md,
 				zIndex = 236,
 				onClick = function() overlay.closeModal() end,
 			})
@@ -474,7 +478,7 @@ return function(env)
 				size = UDim2.new(1, 0, 0, 20),
 				text = recipe and "EDIT LOCAL RECIPE / NOTE" or "NEW LOCAL RECIPE / NOTE",
 				bold = true,
-				textSize = 12,
+				textSize = theme.type.small,
 				color = theme.color.tabActiveText,
 				zIndex = 232,
 			})
@@ -484,7 +488,7 @@ return function(env)
 				pos = UDim2.fromOffset(0, 26),
 				value = recipe and recipe.title or "",
 				placeholder = "Title",
-				textSize = 11,
+				textSize = theme.type.caption,
 				zIndex = 232,
 			})
 			local _, sourceBox = P.input(card, {
@@ -493,7 +497,7 @@ return function(env)
 				pos = UDim2.fromOffset(0, 58),
 				value = recipe and recipe.source or "",
 				placeholder = "Source / provenance (optional)",
-				textSize = 10,
+				textSize = theme.type.tiny,
 				zIndex = 232,
 			})
 			local tagsText = recipe and table.concat(recipe.tags or {}, ", ") or ""
@@ -503,7 +507,7 @@ return function(env)
 				pos = UDim2.fromOffset(0, 88),
 				value = tagsText,
 				placeholder = "Tags separated by commas",
-				textSize = 10,
+				textSize = theme.type.tiny,
 				zIndex = 232,
 			})
 			local _, bodyBox = P.input(card, {
@@ -513,7 +517,7 @@ return function(env)
 				value = recipe and recipe.body or "",
 				placeholder = "Recipe or technical note (max 5,000 bytes)",
 				multiLine = true,
-				textSize = 10,
+				textSize = theme.type.tiny,
 				zIndex = 232,
 			})
 			local actions = P.frame(card, {
@@ -526,8 +530,8 @@ return function(env)
 				size = UDim2.fromOffset(76, 28),
 				bg = theme.color.accent,
 				text = "Save",
-				textSize = 10,
-				radius = 3,
+				textSize = theme.type.tiny,
+				radius = theme.metrics.radius.md,
 				zIndex = 234,
 				onClick = function()
 					local tags = {}
@@ -554,8 +558,8 @@ return function(env)
 				pos = UDim2.new(1, -74, 0, 0),
 				bg = theme.color.sideBar,
 				text = "Cancel",
-				textSize = 10,
-				radius = 3,
+				textSize = theme.type.tiny,
+				radius = theme.metrics.radius.md,
 				zIndex = 234,
 				onClick = function() openRecipeManager() end,
 			})
@@ -574,7 +578,7 @@ return function(env)
 				size = UDim2.new(1, 0, 0, 20),
 				text = "LOCAL RECIPES & TECHNICAL NOTES",
 				bold = true,
-				textSize = 12,
+				textSize = theme.type.small,
 				color = theme.color.tabActiveText,
 				zIndex = 232,
 			})
@@ -582,8 +586,8 @@ return function(env)
 			P.label(card, {
 				size = UDim2.new(1, 0, 0, 18),
 				pos = UDim2.fromOffset(0, 22),
-				text = storage.encrypted and "🔒 Encrypted in Master Vault" or "Local executor storage · unencrypted",
-				textSize = 10,
+				text = storage.encrypted and "Encrypted in Master Vault" or "Local executor storage · unencrypted",
+				textSize = theme.type.tiny,
 				color = storage.encrypted and theme.color.good or theme.color.warn,
 				truncate = true,
 				zIndex = 232,
@@ -594,9 +598,9 @@ return function(env)
 				pos = UDim2.fromOffset(0, 42),
 				bg = theme.color.inputBg,
 				text = query and ("Search: " .. query) or "Search titles, content, source & tags...",
-				textSize = 10,
+				textSize = theme.type.tiny,
 				alignX = Enum.TextXAlignment.Left,
-				radius = 3,
+				radius = theme.metrics.radius.md,
 				zIndex = 233,
 				onClick = function()
 					overlay.prompt({
@@ -623,7 +627,7 @@ return function(env)
 					size = UDim2.new(1, 0, 0, 38),
 					text = query and "No matching saved recipe." or "No saved recipes yet. Add notes you want available across AI threads.",
 					wrap = true,
-					textSize = 10,
+					textSize = theme.type.tiny,
 					color = theme.color.muted,
 					zIndex = 233,
 				})
@@ -633,7 +637,7 @@ return function(env)
 					name = "AiRecipe_" .. recipe.id,
 					size = UDim2.new(1, 0, 0, 82),
 					bg = theme.color.inputBg,
-					radius = 4,
+					radius = theme.metrics.radius.lg,
 					order = index,
 					zIndex = 233,
 				})
@@ -641,7 +645,7 @@ return function(env)
 					size = UDim2.new(1, -8, 0, 18),
 					pos = UDim2.fromOffset(4, 2),
 					text = recipe.title,
-					textSize = 10,
+					textSize = theme.type.tiny,
 					bold = true,
 					color = theme.color.tabActiveText,
 					truncate = true,
@@ -651,7 +655,7 @@ return function(env)
 					size = UDim2.new(1, -8, 0, 14),
 					pos = UDim2.fromOffset(4, 20),
 					text = "Source: " .. (recipe.source ~= "" and recipe.source or "user-authored") .. (#recipe.tags > 0 and (" · " .. table.concat(recipe.tags, ", ")) or ""),
-					textSize = 9,
+					textSize = theme.type.micro,
 					color = theme.color.muted,
 					truncate = true,
 					zIndex = 234,
@@ -663,8 +667,8 @@ return function(env)
 					pos = UDim2.fromOffset(4, 48),
 					bg = theme.color.accent,
 					text = attachText,
-					textSize = 9,
-					radius = 3,
+					textSize = theme.type.micro,
+					radius = theme.metrics.radius.md,
 					zIndex = 235,
 					onClick = function()
 						pendingRecipeContext = {
@@ -684,8 +688,8 @@ return function(env)
 					pos = UDim2.fromOffset(86, 48),
 					bg = theme.color.sideBar,
 					text = "Edit",
-					textSize = 9,
-					radius = 3,
+					textSize = theme.type.micro,
+					radius = theme.metrics.radius.md,
 					zIndex = 235,
 					onClick = function() editRecipe(recipe) end,
 				})
@@ -695,8 +699,8 @@ return function(env)
 					pos = UDim2.fromOffset(146, 48),
 					bg = theme.color.sideBar,
 					text = "Delete",
-					textSize = 9,
-					radius = 3,
+					textSize = theme.type.micro,
+					radius = theme.metrics.radius.md,
 					zIndex = 235,
 					onClick = function()
 						overlay.confirm({
@@ -722,8 +726,8 @@ return function(env)
 				size = UDim2.fromOffset(84, 28),
 				bg = theme.color.accent,
 				text = "+ Recipe",
-				textSize = 10,
-				radius = 3,
+				textSize = theme.type.tiny,
+				radius = theme.metrics.radius.md,
 				zIndex = 235,
 				onClick = function() editRecipe(nil) end,
 			})
@@ -734,8 +738,8 @@ return function(env)
 					pos = UDim2.fromOffset(88, 0),
 					bg = theme.color.sideBar,
 					text = "Clear queued",
-					textSize = 9,
-					radius = 3,
+					textSize = theme.type.micro,
+					radius = theme.metrics.radius.md,
 					zIndex = 235,
 					onClick = function()
 						pendingRecipeContext = nil
@@ -750,8 +754,8 @@ return function(env)
 				pos = UDim2.new(1, -54, 0, 0),
 				bg = theme.color.sideBar,
 				text = "Close",
-				textSize = 10,
-				radius = 3,
+				textSize = theme.type.tiny,
+				radius = theme.metrics.radius.md,
 				zIndex = 235,
 				onClick = function() overlay.closeModal() end,
 			})
@@ -878,23 +882,27 @@ return function(env)
 			name = "AiApiKeyBtn",
 			size = UDim2.fromOffset(34, 22),
 			bg = theme.color.inputBg,
-			hoverBg = theme.color.hover,
-			text = "🔑",
-			textSize = 11,
-			radius = 4,
+			hoverBg = theme.color.listHover,
+			text = "",
+			radius = theme.metrics.radius.xs,
 			order = 1,
 			zIndex = 23,
 		})
 		keyBtn.BackgroundTransparency = 0
+		local keyGlyph = P.frame(keyBtn, {
+			name = "KeyGlyph",
+			size = UDim2.fromOffset(14, 14),
+			pos = UDim2.fromOffset(10, 4),
+			zIndex = 24,
+		})
+		icons.codicon(keyGlyph, "key", 14, theme.color.iconForeground, 24)
 
-		P.button(hdrBtns, {
+		local newChatBtn = P.button(hdrBtns, {
 			name = "AiNewChatBtn",
 			size = UDim2.fromOffset(24, 22),
-			hoverBg = theme.color.hover,
-			text = "＋",
-			bold = true,
-			textSize = 12,
-			radius = 4,
+			hoverBg = theme.color.listHover,
+			text = "",
+			radius = theme.metrics.radius.xs,
 			order = 2,
 			zIndex = 23,
 			onClick = function()
@@ -903,20 +911,33 @@ return function(env)
 				refreshThreadLabel()
 			end,
 		})
+		local newChatGlyph = P.frame(newChatBtn, {
+			name = "NewChatGlyph",
+			size = UDim2.fromOffset(14, 14),
+			pos = UDim2.fromOffset(5, 4),
+			zIndex = 24,
+		})
+		icons.codicon(newChatGlyph, "add", 14, theme.color.iconForeground, 24)
 
-		P.button(hdrBtns, {
+		local aiCloseBtn = P.button(hdrBtns, {
 			name = "AiCloseSidebarBtn",
 			size = UDim2.fromOffset(24, 22),
-			hoverBg = theme.color.hover,
-			text = "✕",
-			textSize = 11,
-			radius = 4,
+			hoverBg = theme.color.listHover,
+			text = "",
+			radius = theme.metrics.radius.xs,
 			order = 3,
 			zIndex = 23,
 			onClick = function()
 				if callbacks.onClose then callbacks.onClose() end
 			end,
 		})
+		local aiCloseGlyph = P.frame(aiCloseBtn, {
+			name = "CloseGlyph",
+			size = UDim2.fromOffset(14, 14),
+			pos = UDim2.fromOffset(5, 4),
+			zIndex = 24,
+		})
+		icons.codicon(aiCloseGlyph, "close", 14, theme.color.iconForeground, 24)
 
 		-- Provider & Model Selector Bar
 		local providerBar = P.frame(root, {
@@ -931,10 +952,10 @@ return function(env)
 			hoverBg = theme.color.hover,
 			alignX = Enum.TextXAlignment.Left,
 			mono = true,
-			textSize = 10,
+			textSize = theme.type.tiny,
 			color = theme.color.sideBarText,
 			text = "",
-			radius = 4,
+			radius = theme.metrics.radius.lg,
 			border = theme.color.inputBorder,
 			zIndex = 22,
 		})
@@ -963,21 +984,21 @@ return function(env)
 			end
 			items[#items + 1] = { separator = true }
 			items[#items + 1] = {
-				label = "↻ Sync Live Kilo Code `:free` Models",
+				label = "Sync Live Kilo Code `:free` Models",
 				shortcut = "No Key",
 				onClick = function()
 					local list, countOrErr = providers.refreshKiloFreeModels()
 					if list then
 						providers.setProvider("kilo", list[1])
 						refreshProviderLabel()
-						overlay.toast(string.format("✓ Synced %d free Kilo Code models!", tonumber(countOrErr) or #list), "good", 2.5)
+						overlay.toast(string.format("Synced %d free Kilo Code models!", tonumber(countOrErr) or #list), "good", 2.5)
 					else
 						overlay.toast("Kilo model sync failed: " .. tostring(countOrErr), "bad", 3)
 					end
 				end,
 			}
 			items[#items + 1] = {
-				label = "↻ Discover OpenRouter models (public catalog)",
+				label = "Discover OpenRouter models (public catalog)",
 				shortcut = "No Key",
 				onClick = function()
 					local list, countOrErr = providers.refreshOpenRouterModels()
@@ -986,7 +1007,7 @@ return function(env)
 				end,
 			}
 			items[#items + 1] = {
-				label = "🔑 Configure API Key / Custom Endpoint...",
+				label = "Configure API Key / Custom Endpoint...",
 				onClick = function() openApiKeyModal(refreshProviderLabel) end,
 			}
 			local pos = providerBtn.AbsolutePosition
@@ -1014,8 +1035,8 @@ return function(env)
 				color = initOn and Color3.fromRGB(255, 255, 255) or theme.color.muted,
 				bold = true,
 				text = label,
-				textSize = 10,
-				radius = 10,
+				textSize = theme.type.tiny,
+				radius = theme.metrics.radius.pill,
 				zIndex = 22,
 			})
 			btn.BackgroundTransparency = 0
@@ -1046,9 +1067,9 @@ return function(env)
 			hoverBg = theme.color.hover,
 			color = theme.color.tabActiveText,
 			bold = true,
-			text = "✦ Ctrl+I",
-			textSize = 10,
-			radius = 10,
+			text = "Ctrl+I",
+			textSize = theme.type.tiny,
+			radius = theme.metrics.radius.pill,
 			zIndex = 22,
 			onClick = function()
 				commands.run("ai.inlineEdit")
@@ -1087,9 +1108,9 @@ return function(env)
 		inputWrap.Size = UDim2.new(1, 0, 0, 44)
 
 		local permLabels = {
-			ask_first = "🛡 Ask First",
-			auto = "⚡ Auto Edit",
-			read_only = "👁 Read Only",
+			ask_first = "Ask First",
+			auto = "Auto Edit",
+			read_only = "Read Only",
 		}
 		local permChip = P.button(footer, {
 			name = "AiPermissionChip",
@@ -1098,10 +1119,10 @@ return function(env)
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.hover,
 			bold = true,
-			textSize = 10,
+			textSize = theme.type.tiny,
 			color = theme.color.tabActiveText,
-			text = permLabels[agentLoop.permissionMode()] or "🛡 Ask First",
-			radius = 4,
+			text = permLabels[agentLoop.permissionMode()] or "Ask First",
+			radius = theme.metrics.radius.lg,
 			zIndex = 23,
 			onClick = function()
 				local m = agentLoop.cyclePermissionMode()
@@ -1117,8 +1138,8 @@ return function(env)
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.hover,
 			text = "Queue",
-			textSize = 9,
-			radius = 4,
+			textSize = theme.type.micro,
+			radius = theme.metrics.radius.lg,
 			zIndex = 23,
 		})
 		local sendBtn = P.button(footer, {
@@ -1129,9 +1150,9 @@ return function(env)
 			hoverBg = theme.color.accentHover,
 			color = Color3.fromRGB(255, 255, 255),
 			bold = true,
-			text = "Send ➤",
-			textSize = 11,
-			radius = 4,
+			text = "Send",
+			textSize = theme.type.caption,
+			radius = theme.metrics.radius.lg,
 			zIndex = 23,
 		})
 		sendBtn.BackgroundTransparency = 0
@@ -1145,9 +1166,9 @@ return function(env)
 			hoverBg = theme.color.hover,
 			color = theme.color.accent,
 			bold = true,
-			text = "Project UAI ↗",
-			textSize = 9,
-			radius = 4,
+			text = "Project UAI",
+			textSize = theme.type.micro,
+			radius = theme.metrics.radius.lg,
 			zIndex = 24,
 			onClick = function()
 				local state = uaiAdapter.inspect()
@@ -1178,7 +1199,7 @@ return function(env)
 			name = "AiAttributionLabel",
 			size = UDim2.new(1, -88, 0, 18),
 			pos = UDim2.fromOffset(88, 74),
-			textSize = 9,
+			textSize = theme.type.micro,
 			color = theme.color.muted,
 			truncate = true,
 			text = "Project UAI integration · MIT © CarlDV / Project-Ptolemy",
@@ -1192,7 +1213,7 @@ return function(env)
 			else
 				codeStore.updateContent(doc.id, code)
 			end
-			overlay.toast("✓ Applied AI code to " .. tostring(doc.title), "good", 2.2)
+			overlay.toast("Applied AI code to " .. tostring(doc.title), "good", 2.2)
 		end
 
 		local function previewCodeDiff(code)
@@ -1203,9 +1224,10 @@ return function(env)
 			local proposal = tostring(code or "")
 			local card = overlay.openModal("AiHunkPreviewModal", 500, 440)
 			P.pad(card, 10, 12, 10, 12)
-			P.label(card, { name = "AiHunkPreviewTitle", size = UDim2.new(1, -28, 0, 20), text = "REVIEW AI PROPOSAL HUNKS · " .. tostring(name), bold = true, textSize = 10, color = theme.color.tabActiveText, truncate = true, zIndex = 232 })
-			P.button(card, { size = UDim2.fromOffset(24, 22), pos = UDim2.new(1, -24, 0, 0), text = "✕", zIndex = 232, onClick = function() overlay.closeModal() end })
-			P.label(card, { size = UDim2.new(1, 0, 0, 20), pos = UDim2.fromOffset(0, 22), text = "Apply each change independently; file edits require this explicit action.", textSize = 9, color = theme.color.muted, truncate = true, zIndex = 232 })
+			P.label(card, { name = "AiHunkPreviewTitle", size = UDim2.new(1, -28, 0, 20), text = "REVIEW AI PROPOSAL HUNKS · " .. tostring(name), bold = true, textSize = theme.type.tiny, color = theme.color.tabActiveText, truncate = true, zIndex = 232 })
+			local aiCardClose = P.button(card, { size = UDim2.fromOffset(24, 22), pos = UDim2.new(1, -24, 0, 0), text = "", zIndex = 232, onClick = function() overlay.closeModal() end })
+		icons.codicon(aiCardClose, "close", 14, theme.color.sideBarText, 233)
+			P.label(card, { size = UDim2.new(1, 0, 0, 20), pos = UDim2.fromOffset(0, 22), text = "Apply each change independently; file edits require this explicit action.", textSize = theme.type.micro, color = theme.color.muted, truncate = true, zIndex = 232 })
 			local list = P.scroll(card, { name = "AiHunkPreviewList", size = UDim2.new(1, 0, 1, -104), pos = UDim2.fromOffset(0, 46), bg = theme.color.editor, barThickness = 4, zIndex = 232 })
 			P.pad(list, 4, 4, 4, 4)
 			P.list(list, Enum.FillDirection.Vertical, 5)
@@ -1214,15 +1236,15 @@ return function(env)
 				list:ClearAllChildren(); P.pad(list, 4, 4, 4, 4); P.list(list, Enum.FillDirection.Vertical, 5)
 				local hunks = codeDiff.hunks(working, proposal)
 				if #hunks == 0 then
-					P.label(list, { name = "AiHunksComplete", size = UDim2.new(1, 0, 0, 36), text = "All proposal hunks are already applied.", textSize = 10, color = theme.color.good, zIndex = 233 })
+					P.label(list, { name = "AiHunksComplete", size = UDim2.new(1, 0, 0, 36), text = "All proposal hunks are already applied.", textSize = theme.type.tiny, color = theme.color.good, zIndex = 233 })
 					return
 				end
 				for index, hunk in ipairs(hunks) do
-					local row = P.frame(list, { name = "AiProposalHunk_" .. index, size = UDim2.new(1, 0, 0, 72), bg = theme.color.inputBg, radius = 4, order = index, zIndex = 233 })
+					local row = P.frame(list, { name = "AiProposalHunk_" .. index, size = UDim2.new(1, 0, 0, 72), bg = theme.color.inputBg, radius = theme.metrics.radius.lg, order = index, zIndex = 233 })
 					local beforeText = #hunk.oldLines > 0 and ("− " .. table.concat(hunk.oldLines, "\n− ")) or "(insertion)"
 					local afterText = #hunk.newLines > 0 and ("+ " .. table.concat(hunk.newLines, "\n+ ")) or "(deletion)"
-					P.label(row, { size = UDim2.new(1, -82, 0, 30), pos = UDim2.fromOffset(5, 2), text = beforeText .. "\n" .. afterText, textSize = 9, color = theme.color.sideBarText, wrap = true, truncate = true, zIndex = 234 })
-					P.button(row, { name = "AiApplyHunkBtn_" .. index, size = UDim2.fromOffset(72, 26), pos = UDim2.new(1, -76, 0.5, -13), bg = theme.color.accent, text = "Apply hunk", textSize = 9, radius = 3, zIndex = 235, onClick = function()
+					P.label(row, { size = UDim2.new(1, -82, 0, 30), pos = UDim2.fromOffset(5, 2), text = beforeText .. "\n" .. afterText, textSize = theme.type.micro, color = theme.color.sideBarText, wrap = true, truncate = true, zIndex = 234 })
+					P.button(row, { name = "AiApplyHunkBtn_" .. index, size = UDim2.fromOffset(72, 26), pos = UDim2.new(1, -76, 0.5, -13), bg = theme.color.accent, text = "Apply hunk", textSize = theme.type.micro, radius = theme.metrics.radius.md, zIndex = 235, onClick = function()
 						local live = codeStore.byId[doc.id]
 						if not live or live.content ~= working then overlay.toast("Target changed since preview; reopen the diff before applying.", "warn", 3); return end
 						local currentHunks = codeDiff.hunks(working, proposal)
@@ -1237,13 +1259,13 @@ return function(env)
 			end
 			renderHunks()
 			local actions = P.frame(card, { size = UDim2.new(1, 0, 0, 28), pos = UDim2.new(0, 0, 1, -28), zIndex = 234 })
-			P.button(actions, { name = "AiApplyAllHunksBtn", size = UDim2.fromOffset(90, 26), bg = theme.color.accent, text = "Apply all", textSize = 9, radius = 3, zIndex = 235, onClick = function()
+			P.button(actions, { name = "AiApplyAllHunksBtn", size = UDim2.fromOffset(90, 26), bg = theme.color.accent, text = "Apply all", textSize = theme.type.micro, radius = theme.metrics.radius.md, zIndex = 235, onClick = function()
 				local live = codeStore.byId[doc.id]
 				if not live or live.content ~= working then overlay.toast("Target changed since preview; reopen the diff before applying.", "warn", 3); return end
 				codeStore.updateContent(doc.id, proposal); working = proposal; renderHunks(); overlay.toast("Applied complete AI proposal", "good", 2)
 			end })
-			P.button(actions, { name = "AiOpenFullDiffBtn", size = UDim2.fromOffset(94, 26), pos = UDim2.fromOffset(96, 0), bg = theme.color.sideBar, text = "Full diff tab", textSize = 9, radius = 3, zIndex = 235, onClick = function() codeStore.openDiff(name, working, proposal) end })
-			P.button(actions, { name = "AiHunkPreviewCloseBtn", size = UDim2.fromOffset(54, 26), pos = UDim2.new(1, -54, 0, 0), bg = theme.color.sideBar, text = "Close", textSize = 9, radius = 3, zIndex = 235, onClick = function() overlay.closeModal() end })
+			P.button(actions, { name = "AiOpenFullDiffBtn", size = UDim2.fromOffset(94, 26), pos = UDim2.fromOffset(96, 0), bg = theme.color.sideBar, text = "Full diff tab", textSize = theme.type.micro, radius = theme.metrics.radius.md, zIndex = 235, onClick = function() codeStore.openDiff(name, working, proposal) end })
+			P.button(actions, { name = "AiHunkPreviewCloseBtn", size = UDim2.fromOffset(54, 26), pos = UDim2.new(1, -54, 0, 0), bg = theme.color.sideBar, text = "Close", textSize = theme.type.micro, radius = theme.metrics.radius.md, zIndex = 235, onClick = function() overlay.closeModal() end })
 		end
 
 		local function renderMessages()
@@ -1252,8 +1274,8 @@ return function(env)
 			P.list(transcript, Enum.FillDirection.Vertical, 6)
 
 			refreshThreadLabel()
-			permChip.Text = permLabels[agentLoop.permissionMode()] or "🛡 Ask First"
-			sendBtn.Text = agentLoop.busy and "■ Stop" or "Send ➤"
+			permChip.Text = permLabels[agentLoop.permissionMode()] or "Ask First"
+			sendBtn.Text = agentLoop.busy and "Stop" or "Send"
 			sendBtn.BackgroundColor3 = agentLoop.busy and theme.color.bad or theme.color.accent
 
 			if #agentLoop.messages == 0 and not agentLoop.pendingApproval then
@@ -1261,7 +1283,7 @@ return function(env)
 					name = "AiWelcomeCard",
 					size = UDim2.new(1, 0, 0, 124),
 					bg = theme.color.inputBg,
-					radius = 5,
+					radius = theme.metrics.radius.xl,
 					border = theme.color.border,
 					order = 1,
 					zIndex = 22,
@@ -1270,9 +1292,9 @@ return function(env)
 				P.label(welcome, {
 					size = UDim2.new(1, 0, 0, 18),
 					bold = true,
-					textSize = 12,
+					textSize = theme.type.small,
 					color = theme.color.tabActiveText,
-					text = "✦ VS-RBLX Integrated AI Editor",
+					text = "VS-RBLX Integrated AI Editor",
 					zIndex = 23,
 				})
 				P.label(welcome, {
@@ -1280,7 +1302,7 @@ return function(env)
 					pos = UDim2.fromOffset(0, 20),
 					wrap = true,
 					alignY = Enum.TextYAlignment.Top,
-					textSize = 11,
+					textSize = theme.type.caption,
 					color = theme.color.muted,
 					text = "• Press Ctrl+I inside any file for inline code edits & diff preview.\n• Works immediately in Smart Luau mode, or click 🔑 to connect OpenAI, Claude, DeepSeek, or OpenRouter.\n• Inspired by Project UAI's MIT agent architecture.",
 					zIndex = 23,
@@ -1298,9 +1320,9 @@ return function(env)
 						bg = theme.color.editor,
 						hoverBg = theme.color.hover,
 						text = qp,
-						textSize = 10,
+						textSize = theme.type.tiny,
 						color = theme.color.accent,
-						radius = 4,
+						radius = theme.metrics.radius.lg,
 						order = idx,
 						zIndex = 24,
 						onClick = function()
@@ -1324,9 +1346,9 @@ return function(env)
 						name = "AiToolEvent_" .. tostring(idx),
 						size = UDim2.new(1, 0, 0, 18),
 						mono = true,
-						textSize = 10,
+						textSize = theme.type.tiny,
 						color = msg.ok and theme.color.good or theme.color.warn,
-						text = "  ⚙ " .. tostring(msg.text),
+						text = "  " .. tostring(msg.text),
 						truncate = true,
 						order = idx,
 						zIndex = 22,
@@ -1345,7 +1367,7 @@ return function(env)
 						name = "AiMsgCard_" .. tostring(idx),
 						size = UDim2.new(1, 0, 0, totalH),
 						bg = isUser and theme.color.editor or theme.color.inputBg,
-						radius = 5,
+						radius = theme.metrics.radius.xl,
 						border = isErr and theme.color.bad or (isUser and theme.color.accent or theme.color.border),
 						order = idx,
 						zIndex = 22,
@@ -1355,9 +1377,9 @@ return function(env)
 					P.label(card, {
 						size = UDim2.new(1, 0, 0, 14),
 						bold = true,
-						textSize = 10,
+						textSize = theme.type.tiny,
 						color = isUser and theme.color.accent or (isErr and theme.color.bad or theme.color.good),
-						text = isUser and "YOU" or (isErr and "AI ERROR" or "✦ VS-RBLX AI"),
+						text = isUser and "YOU" or (isErr and "AI ERROR" or "VS-RBLX AI"),
 						zIndex = 23,
 					})
 
@@ -1367,7 +1389,7 @@ return function(env)
 						wrap = true,
 						alignY = Enum.TextYAlignment.Top,
 						mono = hasCode,
-						textSize = 11,
+						textSize = theme.type.caption,
 						color = theme.color.tabActiveText,
 						text = tostring(msg.text or ""),
 						zIndex = 23,
@@ -1389,9 +1411,9 @@ return function(env)
 							hoverBg = theme.color.accentHover,
 							color = Color3.fromRGB(255, 255, 255),
 							bold = true,
-							text = "✓ Apply",
-							textSize = 10,
-							radius = 3,
+							text = "Apply",
+							textSize = theme.type.tiny,
+							radius = theme.metrics.radius.md,
 							order = 1,
 							zIndex = 24,
 							onClick = function() applyCodeToActiveEditor(codeStr) end,
@@ -1404,9 +1426,9 @@ return function(env)
 							bg = theme.color.editor,
 							hoverBg = theme.color.hover,
 							text = "◫ Diff",
-							textSize = 10,
+							textSize = theme.type.tiny,
 							color = theme.color.sideBarText,
-							radius = 3,
+							radius = theme.metrics.radius.md,
 							order = 2,
 							zIndex = 24,
 							onClick = function() previewCodeDiff(codeStr) end,
@@ -1417,10 +1439,10 @@ return function(env)
 							size = UDim2.fromOffset(58, 20),
 							bg = theme.color.editor,
 							hoverBg = theme.color.hover,
-							text = "📋 Copy",
-							textSize = 10,
+							text = "Copy",
+							textSize = theme.type.tiny,
 							color = theme.color.sideBarText,
-							radius = 3,
+							radius = theme.metrics.radius.md,
 							order = 3,
 							zIndex = 24,
 							onClick = function()
@@ -1440,7 +1462,7 @@ return function(env)
 					name = "AiApprovalCard",
 					size = UDim2.new(1, 0, 0, 74),
 					bg = theme.color.editor,
-					radius = 5,
+					radius = theme.metrics.radius.xl,
 					border = theme.color.warn,
 					order = 999,
 					zIndex = 23,
@@ -1449,9 +1471,9 @@ return function(env)
 				P.label(appCard, {
 					size = UDim2.new(1, 0, 0, 34),
 					wrap = true,
-					textSize = 11,
+					textSize = theme.type.caption,
 					color = theme.color.warn,
-					text = "🛡 Permission Requested: " .. tostring(pa.summary),
+					text = "Permission Requested: " .. tostring(pa.summary),
 					zIndex = 24,
 				})
 				local bRow = P.frame(appCard, {
@@ -1465,9 +1487,9 @@ return function(env)
 					size = UDim2.fromOffset(64, 20),
 					bg = theme.color.inputBg,
 					hoverBg = theme.color.bad,
-					text = "✕ Deny",
-					textSize = 10,
-					radius = 3,
+					text = "Deny",
+					textSize = theme.type.tiny,
+					radius = theme.metrics.radius.md,
 					order = 1,
 					zIndex = 25,
 					onClick = function()
@@ -1481,9 +1503,9 @@ return function(env)
 					bg = theme.color.good,
 					color = Color3.fromRGB(16, 24, 20),
 					bold = true,
-					text = "✓ Allow",
-					textSize = 10,
-					radius = 3,
+					text = "Allow",
+					textSize = theme.type.tiny,
+					radius = theme.metrics.radius.md,
 					order = 2,
 					zIndex = 25,
 					onClick = function()

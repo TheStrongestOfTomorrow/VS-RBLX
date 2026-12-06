@@ -34,7 +34,7 @@ return function(env)
 			pos = UDim2.fromOffset(8, 0),
 			alignX = Enum.TextXAlignment.Left,
 			text = "",
-			textSize = 11,
+			textSize = theme.type.caption,
 			color = theme.color.muted,
 			zIndex = 20,
 		})

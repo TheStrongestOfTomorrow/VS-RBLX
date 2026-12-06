@@ -5,15 +5,16 @@
 return function(env)
 	local P = env.require("ui/primitives")
 	local theme = env.require("ui/theme")
+	local icons = env.require("ui/icons")
 	local commands = env.require("runtime/command_catalog")
 
 	local M = {}
 
 	local KEYS = {
-		{ id = "tab", label = "⇥ Tab", width = 50, insert = "\t" },
-		{ id = "copy", label = "📋 Copy", width = 56, cmd = "editor.touchCopy" },
-		{ id = "paste", label = "📥 Paste", width = 58, cmd = "editor.touchPaste" },
-		{ id = "ai", label = "✦ AI", width = 48, cmd = "ai.inlineEdit", accent = true },
+		{ id = "tab", label = "Tab", width = 58, insert = "\t" },
+		{ id = "copy", label = "Copy", icon = "clipboard", width = 66, cmd = "editor.touchCopy" },
+		{ id = "paste", label = "Paste", icon = "download", width = 68, cmd = "editor.touchPaste" },
+		{ id = "ai", label = "AI", icon = "sparkle", width = 58, cmd = "ai.inlineEdit", accent = true },
 		{ id = "lbrace", label = "{", width = 32, insert = "{" },
 		{ id = "rbrace", label = "}", width = 32, insert = "}" },
 		{ id = "lparen", label = "(", width = 32, insert = "(" },
@@ -32,11 +33,11 @@ return function(env)
 		{ id = "plus", label = "+", width = 32, insert = "+" },
 		{ id = "lt", label = "<", width = 32, insert = "<" },
 		{ id = "gt", label = ">", width = 32, insert = ">" },
-		{ id = "undo", label = "↶", width = 36, cmd = "edit.undo" },
-		{ id = "redo", label = "↷", width = 36, cmd = "edit.redo" },
-		{ id = "autoexec", label = "⚡ Autoexec", width = 76, cmd = "workspace.saveAutoexec" },
-		{ id = "play", label = "🎮 Play+Code", width = 88, cmd = "mobile.togglePlayWhileCoding", accent = true },
-		{ id = "run", label = "▶ Run", width = 56, cmd = "run.active", good = true },
+		{ id = "undo", label = "", icon = "undo", width = 44, cmd = "edit.undo" },
+		{ id = "redo", label = "", icon = "redo", width = 44, cmd = "edit.redo" },
+		{ id = "autoexec", label = "Autoexec", icon = "zap", width = 90, cmd = "workspace.saveAutoexec" },
+		{ id = "play", label = "Play+Code", icon = "gamepad", width = 108, cmd = "mobile.togglePlayWhileCoding", accent = true },
+		{ id = "run", label = "Run", icon = "run", width = 72, cmd = "run.active", good = true },
 	}
 
 	function M.new(parent, onInsertSymbol)
@@ -83,13 +84,13 @@ return function(env)
 				name = "QuickKey_" .. spec.id,
 				size = UDim2.fromOffset(spec.width, 42),
 				bg = btnBg,
-				hoverBg = theme.color.hover,
+				hoverBg = theme.color.listHover,
 				color = txtCol,
 				mono = (spec.insert ~= nil),
 				bold = true,
-				text = spec.label,
-				textSize = 12,
-				radius = 5,
+				text = "",
+				textSize = theme.type.small,
+				radius = theme.metrics.radius.xs,
 				order = idx,
 				zIndex = 38,
 				onClick = function()
@@ -101,6 +102,36 @@ return function(env)
 				end,
 			})
 			btn.BackgroundTransparency = 0
+			-- Icon + label layout mirrors the desktop chrome: codicon first,
+			-- caption second, both vertically centered inside the key.
+			local iconSize = 16
+			local inset = 8
+			local glyphX = inset
+			if spec.icon then
+				local holder = P.frame(btn, {
+					name = "Glyph",
+					size = UDim2.fromOffset(iconSize, iconSize),
+					pos = UDim2.fromOffset(glyphX, math.floor((42 - iconSize) * 0.5)),
+					zIndex = 39,
+				})
+				icons.codicon(holder, spec.icon, iconSize, txtCol, 39)
+				glyphX = glyphX + iconSize + 4
+			end
+			if spec.label ~= "" then
+				P.label(btn, {
+					name = "Caption",
+					size = UDim2.new(1, -glyphX - 4, 1, 0),
+					pos = UDim2.fromOffset(glyphX, 0),
+					text = spec.label,
+					mono = (spec.insert ~= nil),
+					bold = true,
+					textSize = theme.type.small,
+					color = txtCol,
+					alignX = Enum.TextXAlignment.Left,
+					truncate = true,
+					zIndex = 39,
+				})
+			end
 			keyBtns[#keyBtns + 1] = { btn = btn, spec = spec }
 		end
 
