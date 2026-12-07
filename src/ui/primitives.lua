@@ -271,13 +271,14 @@ return function(env)
 			onClick = props.onClick,
 		})
 		local iconSize = props.iconSize or METRICS.icon.md
+		-- Centre the glyph on the button with an anchor, not an offset: a button
+		-- sized with a scale (height = 1 of its row) has an offset of 0, and
+		-- centring on the offset would push the icon off the button.
 		local holder = P.frame(btn, {
 			name = "IconHolder",
 			size = UDim2.fromOffset(iconSize, iconSize),
-			pos = UDim2.fromOffset(
-				math.floor((size.X.Offset - iconSize) / 2),
-				math.floor((size.Y.Offset - iconSize) / 2)
-			),
+			pos = UDim2.new(0.5, 0, 0.5, 0),
+			anchor = Vector2.new(0.5, 0.5),
 			zIndex = (props.zIndex or 1) + 1,
 		})
 		if props.icon then
@@ -312,7 +313,11 @@ return function(env)
 		local holder = P.frame(btn, {
 			name = "IconHolder",
 			size = UDim2.fromOffset(iconSize, iconSize),
-			pos = UDim2.fromOffset(inset, math.floor((size.Y.Offset - iconSize) * 0.5)),
+			-- Anchor the glyph on the button's vertical midline so it stays
+			-- centred whether the button's height comes from an offset or a
+			-- scale (a scale-sized button reports an offset of 0).
+			pos = UDim2.new(0, inset, 0.5, 0),
+			anchor = Vector2.new(0, 0.5),
 			zIndex = z + 1,
 		})
 		icons().codicon(holder, props.icon, iconSize,

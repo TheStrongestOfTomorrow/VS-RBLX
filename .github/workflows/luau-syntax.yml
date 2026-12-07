@@ -10,6 +10,8 @@ on:
       - "AGENTS.md"
       - "dist/vsrblx.lua"
       - "dist/vsrblx.localscript.lua"
+      - "dist/vsrblx.manifest.json"
+      - ".github/scripts/check_bundle_freshness.js"
       - ".github/workflows/luau-syntax.yml"
   pull_request:
     paths:
@@ -20,6 +22,8 @@ on:
       - "AGENTS.md"
       - "dist/vsrblx.lua"
       - "dist/vsrblx.localscript.lua"
+      - "dist/vsrblx.manifest.json"
+      - ".github/scripts/check_bundle_freshness.js"
       - ".github/workflows/luau-syntax.yml"
   workflow_dispatch:
 
@@ -64,3 +68,21 @@ jobs:
           # paste guard must keep the command parseable.
           printf '%s"\n' "$command" > /tmp/loader_command_pasted.lua
           /tmp/luau/luau-compile /tmp/loader_command_pasted.lua >/dev/null
+
+  bundle-freshness:
+    name: Verify committed dist/ matches src/
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # The checker reimplements tools/build_id.lua's float64 hashing in Node so
+      # the gate runs without a Lua runtime on the runner. Validate the checker
+      # itself first, then apply it to the tree.
+      - name: Validate the bundle freshness checker
+        run: node .github/scripts/check_bundle_freshness.js --self-test
+
+      # A source-only commit must not ship a stale loader: the published
+      # dist/vsrblx.lua has to contain exactly the src/ that was reviewed.
+      - name: Fail if committed dist/ is stale
+        run: node .github/scripts/check_bundle_freshness.js

@@ -206,6 +206,10 @@ luajit test/run.lua
 node .github/scripts/validate_extension_issue.js --self-test
 node .github/scripts/validate_extension_version.js --self-test
 node .github/scripts/build_extension_registry.js --self-test
+
+# 6. Verify the committed dist/ bundles still match src/ (same gate CI runs)
+node .github/scripts/check_bundle_freshness.js --self-test
+node .github/scripts/check_bundle_freshness.js
 ```
 
 ---

@@ -2609,6 +2609,84 @@ check("18. Canonical Loader Command: published copies in sync and paste-safe", f
 	assertTrue(bootEnv.byName("VSCodeWindow") ~= nil, "Published loader command mounts the VS-RBLX window")
 end)
 
+check("19. GUI Property Types: mounted GuiObjects use correctly typed Rotation and colors", function()
+	-- Assigning a Color3 to `Rotation` (or a number to `BackgroundColor3`) is a
+	-- runtime error in Roblox.  The mock now rejects those too, but a boot that
+	-- dies halfway only says "did not boot"; this suite names the offender so
+	-- the regression report says exactly which property is mistyped.
+	--
+	-- This exists because the published bundle once shipped an icon helper that
+	-- passed its arguments in the wrong order, handing a Color3 to `Rotation` on
+	-- 24 call sites.  It looked fine headless and only broke inside a client.
+	--
+	-- A fresh environment is booted so the audit sees the workbench exactly as a
+	-- user gets it, unaffected by the state earlier suites left behind.
+	local auditEnv = mockEnv.new({ width = 1440, height = 900 })
+	auditEnv.onHttp(function(_req, url)
+		if url == RAW_URL then
+			return { StatusCode = 200, Body = bundleSource }
+		end
+	end)
+	local auditChunk = assert(auditEnv.sandbox.loadstring(
+		'return loadstring(game:HttpGet("' .. RAW_URL .. '"))()',
+		"@executor"
+	))
+	local bootOk, bootResult = pcall(auditChunk)
+
+	-- The mock records every mistyped assignment, so a bundle that swallows the
+	-- error while mounting still leaves a precise record behind.
+	local rejected = auditEnv.propertyTypeErrors()
+	if #rejected > 0 then
+		local details = {}
+		for i, e in ipairs(rejected) do
+			details[i] = string.format("%s.%s is %s (expected %s)", e.instance, e.property, e.actual, e.expected)
+		end
+		error("Mistyped GUI property assignments: " .. table.concat(details, "; "), 2)
+	end
+	assertTrue(bootOk and type(bootResult) == "table",
+		"Workbench booted for the property type audit: " .. tostring(bootResult))
+	-- Dismiss the first-boot vault prompt so the full workbench is mounted.
+	local optOut = auditEnv.byName("VaultOptOutBtn")
+	if optOut then auditEnv.click(optOut) end
+
+	local gui = assert(auditEnv.screen(), "ScreenGui mounted for the property type audit")
+	local offenders = {}
+	local rotated = 0
+	for _, inst in ipairs(gui:GetDescendants()) do
+		local props = inst.__props or {}
+		local label = props.Name or props.ClassName or "?"
+		local rot = props.Rotation
+		if rot ~= nil then
+			rotated = rotated + 1
+			if type(rot) ~= "number" then
+				offenders[#offenders + 1] = string.format("%s.Rotation is %s", label, type(rot))
+			end
+		end
+		for _, key in ipairs({ "BackgroundColor3", "TextColor3", "BorderColor3" }) do
+			local value = props[key]
+			if value ~= nil then
+				local mt = getmetatable(value)
+				if type(value) ~= "table" or not (mt and mt.__type == "Color3") then
+					offenders[#offenders + 1] = string.format("%s.%s is %s", label, key, type(value))
+				end
+			end
+		end
+	end
+	assertTrue(#offenders == 0, "Mistyped GUI properties: " .. table.concat(offenders, ", "))
+	assertTrue(rotated > 0, "The mounted workbench really does assign Rotation (" .. rotated .. " instances)")
+	-- The vector close icon is drawn from rotated bars, so it must exist and be
+	-- rotated with a number.
+	local closeIcon = auditEnv.byName("Icon_close")
+	assertTrue(closeIcon ~= nil, "Vector close icon rendered")
+	local closeBars = 0
+	for _, inst in ipairs(closeIcon:GetDescendants()) do
+		if type((inst.__props or {}).Rotation) == "number" then
+			closeBars = closeBars + 1
+		end
+	end
+	assertTrue(closeBars > 0, "Close icon bars carry numeric rotations")
+end)
+
 io.write(string.format("\nTest Summary: %d passed, %d failed\n", passed, failed))
 if failed > 0 then
 	os.exit(1)

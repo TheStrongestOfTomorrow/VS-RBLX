@@ -51,12 +51,54 @@ local function buildBit32()
 	}
 end
 
+-- Property types Roblox enforces at runtime.  The mock rejects a mismatched
+-- assignment the same way a real client does, so a mistyped property (a Color3
+-- assigned to `Rotation`, a number assigned to `BackgroundColor3`) fails the
+-- headless suites instead of shipping and only exploding inside Roblox.
+local PROPERTY_TYPES = {
+	Rotation = "number",
+	ZIndex = "number",
+	LayoutOrder = "number",
+	TextSize = "number",
+	BorderSizePixel = "number",
+	BackgroundTransparency = "number",
+	TextTransparency = "number",
+	BorderColor3 = "Color3",
+	BackgroundColor3 = "Color3",
+	TextColor3 = "Color3",
+	Text = "string",
+	PlaceholderText = "string",
+}
+
+local function checkPropertyType(key, val, expected)
+	local t = type(val)
+	if expected == "number" then
+		if t ~= "number" then return false, t end
+		return true
+	end
+	if expected == "string" then
+		if t ~= "string" then return false, t end
+		return true
+	end
+	if expected == "Color3" then
+		if t ~= "table" then return false, t end
+		local mt = getmetatable(val)
+		if not (mt and mt.__type == "Color3") then return false, t end
+		return true
+	end
+	return true
+end
+
 function M.new(opts)
 	opts = opts or {}
 	local Enum = dt.makeEnum()
 	local nowSec = 0
 	local timers = {}
 	local viewport = dt.Vector2.new(opts.width or 1440, opts.height or 900)
+	-- Every rejected (mistyped) property assignment is recorded here so a test can
+	-- report exactly which property was wrong, even when the bundle swallows the
+	-- error while mounting.
+	local propertyTypeErrors = {}
 
 	local function createInstance(className, parent)
 		local props = {
@@ -259,6 +301,26 @@ function M.new(opts)
 						val.__children[#val.__children + 1] = inst
 					end
 				else
+					-- Roblox rejects a mistyped property assignment at runtime, so the
+					-- mock does too. Without this, a call that slips a Color3 into
+					-- `Rotation` (or a number into `BackgroundColor3`) looks fine here
+					-- and only explodes inside a real client.
+					local expected = PROPERTY_TYPES[key]
+					if expected then
+						local ok, actual = checkPropertyType(key, val, expected)
+						if not ok then
+							propertyTypeErrors[#propertyTypeErrors + 1] = {
+								property = key,
+								expected = expected,
+								actual = actual,
+								instance = props.Name or props.ClassName or "?",
+							}
+							error(string.format(
+								"Unable to assign property %s with value of type %s (expected %s)",
+								key, actual, expected
+							), 2)
+						end
+					end
 					props[key] = val
 				end
 				if propSignals[key] then
@@ -654,6 +716,16 @@ function M.new(opts)
 		if not ok then return nil, tostring(res) end
 		H.advance(0.5)
 		return res
+	end
+
+	-- Mistyped property assignments rejected during this environment's lifetime.
+	-- A bundle that swallows the error while mounting still leaves a record here.
+	function H.propertyTypeErrors()
+		local out = {}
+		for i, e in ipairs(propertyTypeErrors) do
+			out[i] = e
+		end
+		return out
 	end
 
 	function H.screen()
