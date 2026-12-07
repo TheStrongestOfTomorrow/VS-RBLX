@@ -90,17 +90,9 @@ return function(env)
 		elseif name == "debug" then
 			-- Play triangle + small debug bug circle on bottom-left
 			outlineBox(root, 2, s - 8, 6, 6, col, 3, z + 2, 1.3)
-			local playLbl = P.label(root, {
-				size = UDim2.fromOffset(s - 2, s - 2),
-				pos = UDim2.fromOffset(2, 0),
-				text = "▷",
-				bold = true,
-				textSize = math.max(11, s - 5),
-				color = col,
-				alignX = Enum.TextXAlignment.Center,
-				zIndex = z + 2,
-			})
-			playLbl.Name = "PlayGlyph"
+			edgeBar(root, 3, 2, 3, s - 3, 1.5, col, z + 2)
+			edgeBar(root, 3, 2, s - 4, s / 2, 1.5, col, z + 2)
+			edgeBar(root, s - 4, s / 2, 3, s - 3, 1.5, col, z + 2)
 		elseif name == "extensions" then
 			local b = math.floor((s - 7) / 2)
 			outlineBox(root, 2, 3, b, b, col, 1, z + 1, 1.4)
@@ -155,30 +147,25 @@ return function(env)
 			lineBar(root, s - 6, s - 7, 5, 1, col, 0, z + 2)
 			lineBar(root, s - 4, s - 9, 1, 5, col, 0, z + 2)
 		elseif name == "refresh" then
-			P.label(root, {
-				size = UDim2.fromScale(1, 1),
-				text = "↻",
-				bold = true,
-				textSize = math.max(12, s - 2),
-				color = col,
-				alignX = Enum.TextXAlignment.Center,
-				zIndex = z + 1,
-			})
+			-- Circular arrow: an arc closed by an arrow head.
+			local cx, cy, r = s / 2, s / 2, math.max(3, s * 0.30)
+			local t = s < 16 and 1.2 or 1.5
+			edgeBar(root, cx - r, cy, cx, cy - r, t, col, z + 1, t / 2)
+			edgeBar(root, cx, cy - r, cx + r, cy - r * 0.2, t, col, z + 1, t / 2)
+			edgeBar(root, cx + r, cy - r * 0.2, cx + r * 0.45, cy + r * 0.75, t, col, z + 1, t / 2)
+			edgeBar(root, cx + r * 0.45, cy + r * 0.75, cx - r * 0.75, cy + r * 0.55, t, col, z + 1, t / 2)
+			edgeBar(root, cx - r * 0.75, cy + r * 0.55, cx - r, cy, t, col, z + 1, t / 2)
+			edgeBar(root, cx + r * 0.30, cy - r * 1.05, cx + r * 1.05, cy - r * 0.35, t, col, z + 2, t / 2)
+			edgeBar(root, cx + r * 1.05, cy - r * 0.35, cx + r * 0.30, cy - r * 0.35, t, col, z + 2, t / 2)
 		elseif name == "saveAll" then
 			outlineBox(root, 2, 4, s - 6, s - 6, col, 2, z + 1, 1.3)
 			outlineBox(root, 4, 2, s - 6, s - 6, col, 2, z + 2, 1.3)
 			lineBar(root, 6, 4, s - 10, 3, col, 0, z + 3)
 		elseif name == "todo" then
 			outlineBox(root, 2, 2, s - 4, s - 4, col, 3, z + 1, 1.3)
-			P.label(root, {
-				size = UDim2.fromScale(1, 1),
-				text = "✓",
-				bold = true,
-				textSize = math.max(10, s - 4),
-				color = col,
-				alignX = Enum.TextXAlignment.Center,
-				zIndex = z + 2,
-			})
+			local t = s < 16 and 1.2 or 1.5
+			edgeBar(root, s * 0.26, s * 0.52, s * 0.44, s * 0.70, t, col, z + 2, t / 2)
+			edgeBar(root, s * 0.44, s * 0.70, s * 0.76, s * 0.32, t, col, z + 2, t / 2)
 		elseif name == "pin" then
 			lineBar(root, math.floor(s / 2) - 3, 3, 6, 2, col, 0, z + 2, 1)
 			outlineBox(root, math.floor(s / 2) - 2, 5, 4, 5, col, 1, z + 2, 1.2)
@@ -188,20 +175,25 @@ return function(env)
 		elseif name == "maximize" then
 			outlineBox(root, 4, 4, s - 8, s - 8, col, 1, z + 1, 1.3)
 		elseif name == "close" then
-			-- Thin diagonal cross spanning the glyph box.
-			local t = math.max(1.2, s * 0.1)
-			lineBar(root, 3, 3, s - 3, s - 3, t, col, 45, z + 1)
-			lineBar(root, s - 3, 3, 3, s - 3, t, col, 45, z + 1)
+			-- Thin diagonal cross spanning the glyph box.  Drawn as two
+			-- explicit strokes (not rotated bars) so the cross stays crisp at
+			-- 12px instead of turning into a blurry X.
+			local inset = math.max(2, math.floor(s * 0.18))
+			local t = s < 16 and 1.3 or math.max(1.4, s * 0.09)
+			edgeBar(root, inset, inset, s - inset, s - inset, t, col, z + 1, t / 2)
+			edgeBar(root, s - inset, inset, inset, s - inset, t, col, z + 1, t / 2)
 		elseif name == "check" then
 			-- Tick: two strokes meeting at a low point.
-			lineBar(root, math.floor(s * 0.2), math.floor(s * 0.5), math.floor(s * 0.26), 2, col, 45, z + 1)
-			lineBar(root, math.floor(s * 0.4), math.floor(s * 0.68), math.floor(s * 0.44), 2, col, -45, z + 1)
+			local t = s < 16 and 1.3 or 1.6
+			edgeBar(root, s * 0.16, s * 0.52, s * 0.40, s * 0.74, t, col, z + 1, t / 2)
+			edgeBar(root, s * 0.40, s * 0.74, s * 0.86, s * 0.26, t, col, z + 1, t / 2)
 		elseif name == "error" then
 			-- Circled cross.
 			local r = s - 4
 			local c = outlineBox(root, 2, 2, r, r, col, math.floor(r / 2), z + 1, 1.3)
-			lineBar(c, math.floor(r / 2) - 1, 4, 2, r - 9, col, 45, z + 2)
-			lineBar(c, math.floor(r / 2) - 1, 4, 2, r - 9, col, -45, z + 2)
+			local cx, cy, arm = r / 2, r / 2, math.max(2, math.floor(r * 0.3))
+			edgeBar(c, cx - arm, cy - arm, cx + arm, cy + arm, 1.4, col, z + 2, 0.7)
+			edgeBar(c, cx + arm, cy - arm, cx - arm, cy + arm, 1.4, col, z + 2, 0.7)
 		elseif name == "warning" then
 			-- Warning triangle with an exclamation bar.
 			local apexX, apexY = math.floor(s / 2), 2
@@ -256,15 +248,18 @@ return function(env)
 			edgeBar(root, midX, midY, topX, midY, 2, col, z + 1)
 			edgeBar(root, topX, midY, math.floor(s * 0.34), botY, 2, col, z + 1)
 		elseif name == "shield" then
-			-- Shield outline: flat top, straight sides, pointed base.
-			local half = math.floor(s * 0.32)
-			local top = 3
-			local midY = math.floor(s * 0.55)
-			edgeBar(root, s / 2 - half, top, s / 2 + half, top, 1.4, col, z + 1)
-			edgeBar(root, s / 2 - half, top, s / 2 - half, midY, 1.4, col, z + 1)
-			edgeBar(root, s / 2 + half, top, s / 2 + half, midY, 1.4, col, z + 1)
-			edgeBar(root, s / 2 - half, midY, s / 2, s - 2, 1.4, col, z + 1)
-			edgeBar(root, s / 2 + half, midY, s / 2, s - 2, 1.4, col, z + 1)
+			-- Shield outline: flat top, straight sides, pointed base.  Small
+			-- sizes get a shorter shoulder so the point stays visible.
+			local half = math.max(3, math.floor(s * 0.32))
+			local top = math.max(1, math.floor(s * 0.16))
+			local midY = math.floor(s * 0.52)
+			local bot = s - math.max(1, math.floor(s * 0.10))
+			local t = s < 16 and 1.2 or 1.4
+			edgeBar(root, s / 2 - half, top, s / 2 + half, top, t, col, z + 1, t / 2)
+			edgeBar(root, s / 2 - half, top, s / 2 - half, midY, t, col, z + 1, t / 2)
+			edgeBar(root, s / 2 + half, top, s / 2 + half, midY, t, col, z + 1, t / 2)
+			edgeBar(root, s / 2 - half, midY, s / 2, bot, t, col, z + 1, t / 2)
+			edgeBar(root, s / 2 + half, midY, s / 2, bot, t, col, z + 1, t / 2)
 		elseif name == "gamepad" then
 			-- Gamepad: rounded body, d-pad cross and two buttons.
 			outlineBox(root, 2, math.floor(s * 0.3), s - 4, math.floor(s * 0.44), col, 3, z + 1, 1.3)
@@ -291,6 +286,34 @@ return function(env)
 			o1.Name = "Dot1"
 			o2.Name = "Dot2"
 			o3.Name = "Dot3"
+		elseif name == "stop" then
+			-- Filled square: the universal stop mark.
+			local inset = math.max(2, math.floor(s * 0.24))
+			lineBar(root, inset, inset, s - inset * 2, s - inset * 2, col, 0, z + 1, 1)
+		elseif name == "chevronLeft" then
+			-- Disclosure triangle pointing left.
+			edgeBar(root, s * 0.62, s * 0.28, s * 0.36, s * 0.5, 1.5, col, z + 1)
+			edgeBar(root, s * 0.36, s * 0.5, s * 0.62, s * 0.72, 1.5, col, z + 1)
+		elseif name == "chevronUp" then
+			-- Disclosure triangle pointing up.
+			edgeBar(root, s * 0.28, s * 0.62, s * 0.5, s * 0.36, 1.5, col, z + 1)
+			edgeBar(root, s * 0.5, s * 0.36, s * 0.72, s * 0.62, 1.5, col, z + 1)
+		elseif name == "keyboard" then
+			-- Keyboard: rounded body with a row of keys and a space bar.
+			local kx, ky, kw, kh = 1, math.floor(s * 0.22), s - 2, math.floor(s * 0.58)
+			outlineBox(root, kx, ky, kw, kh, col, 2, z + 1, 1.3)
+			local keyW = math.max(1, math.floor((kw - 5) / 4))
+			for i = 0, 3 do
+				lineBar(root, kx + 2 + i * (keyW + 1), ky + 3, keyW, 1.4, col, 0, z + 2)
+			end
+			lineBar(root, kx + 3, ky + kh - 5, kw - 6, 1.4, col, 0, z + 2)
+		elseif name == "diff" then
+			-- Side-by-side diff: two columns split by a divider.
+			local gap = math.floor(s * 0.14)
+			local colW = math.floor((s - 2 - gap) / 2)
+			outlineBox(root, 1, 2, colW, s - 4, col, 1, z + 1, 1.2)
+			outlineBox(root, 1 + colW + gap, 2, colW, s - 4, col, 1, z + 1, 1.2)
+			lineBar(root, 1 + colW + math.floor(gap / 2), 1, 1.4, s - 2, col, 0, z + 2)
 		elseif name == "chevronRight" then
 			-- Disclosure triangle pointing right.
 			edgeBar(root, s * 0.38, s * 0.28, s * 0.64, s * 0.5, 1.5, col, z + 1)
@@ -331,11 +354,21 @@ return function(env)
 			lineBar(root, cx - s * 0.32, s - 7, s * 0.64, 1.5, col, 0, z + 2)
 			lineBar(root, cx - 1.5, s - 5, 3, 2, col, 0, z + 2)
 		elseif name == "cloud" then
-			-- Cloud outline used for sync/remote states.
-			edgeBar(root, s * 0.28, s - 6, s * 0.34, 4, 1.4, col, z + 1)
-			edgeBar(root, s * 0.34, 4, s * 0.58, 4, 1.4, col, z + 1)
-			edgeBar(root, s * 0.58, 4, s * 0.74, s - 6, 1.4, col, z + 1)
-			lineBar(root, s * 0.2, s - 6, s * 0.62, 1.5, col, 0, z + 2)
+			-- Cloud outline used for sync/remote states: a flat base with two
+			-- rounded lobes so it reads as a cloud rather than a trapezoid.
+			local base = s - 4
+			local t = s < 16 and 1.2 or 1.4
+			lineBar(root, s * 0.16, base, s * 0.68, t, col, 0, z + 1, t / 2)
+			-- Left lobe.
+			local lcx, lcy, lr = s * 0.36, s * 0.62, s * 0.22
+			edgeBar(root, s * 0.16, base, lcx - lr * 0.6, lcy - lr * 0.5, t, col, z + 1, t / 2)
+			edgeBar(root, lcx - lr * 0.6, lcy - lr * 0.5, lcx, lcy - lr, t, col, z + 1, t / 2)
+			edgeBar(root, lcx, lcy - lr, lcx + lr * 0.8, lcy - lr * 0.35, t, col, z + 1, t / 2)
+			-- Right lobe.
+			local rcx, rcy, rr = s * 0.66, s * 0.58, s * 0.19
+			edgeBar(root, lcx + lr * 0.8, lcy - lr * 0.35, rcx, rcy - rr, t, col, z + 1, t / 2)
+			edgeBar(root, rcx, rcy - rr, rcx + rr * 0.75, rcy - rr * 0.3, t, col, z + 1, t / 2)
+			edgeBar(root, rcx + rr * 0.75, rcy - rr * 0.3, s * 0.84, base, t, col, z + 1, t / 2)
 		elseif name == "beaker" then
 			-- Test tube.
 			local cx = math.floor(s / 2)
@@ -431,35 +464,34 @@ return function(env)
 		elseif name == "add" then
 			-- Plus sign.
 			local t = math.max(1.6, s * 0.11)
-			lineBar(root, s * 0.2, s * 0.5, s * 0.8, s * 0.5, t, col, z + 1)
-			lineBar(root, s * 0.5, s * 0.2, s * 0.5, s * 0.8, t, col, z + 1)
+			lineBar(root, s * 0.2, s * 0.5, s * 0.8, t, col, 0, z + 1, t / 2)
+			lineBar(root, s * 0.5, s * 0.2, t, s * 0.8, col, 0, z + 1, t / 2)
 		elseif name == "undo" then
 			-- Curved arrow sweeping counter-clockwise.
 			local r = math.floor(s * 0.32)
 			local arc = outlineBox(root, 2, math.floor(s * 0.18), r * 2, r * 2, col, r, z + 1, 1.5)
 			arc.BackgroundTransparency = 1
-			lineBar(root, 2, math.floor(s * 0.18), 2, math.floor(s * 0.44), 1.5, col, 0, z + 2)
-			lineBar(root, 2, math.floor(s * 0.44), 2, math.floor(s * 0.26), 1.5, col, 60, z + 2)
-			lineBar(root, 2, math.floor(s * 0.26), 2, math.floor(s * 0.44), 1.5, col, -60, z + 2)
+			lineBar(root, 2, math.floor(s * 0.18), 1.5, math.floor(s * 0.44), col, 0, z + 2)
+			edgeBar(root, 2, math.floor(s * 0.44), 2, math.floor(s * 0.26), 1.5, col, z + 2)
+			edgeBar(root, 2, math.floor(s * 0.26), 2, math.floor(s * 0.44), 1.5, col, z + 2)
 		elseif name == "redo" then
 			local r = math.floor(s * 0.32)
 			local arc = outlineBox(root, s - 2 - r * 2, math.floor(s * 0.18), r * 2, r * 2, col, r, z + 1, 1.5)
 			arc.BackgroundTransparency = 1
-			lineBar(root, s - 2, math.floor(s * 0.18), s - 2, math.floor(s * 0.44), 1.5, col, 0, z + 2)
-			lineBar(root, s - 2, math.floor(s * 0.44), s - 2, math.floor(s * 0.26), 1.5, col, -60, z + 2)
-			lineBar(root, s - 2, math.floor(s * 0.26), s - 2, math.floor(s * 0.44), 1.5, col, 60, z + 2)
+			lineBar(root, s - 3, math.floor(s * 0.18), 1.5, math.floor(s * 0.44), col, 0, z + 2)
+			edgeBar(root, s - 2, math.floor(s * 0.44), s - 2, math.floor(s * 0.26), 1.5, col, z + 2)
+			edgeBar(root, s - 2, math.floor(s * 0.26), s - 2, math.floor(s * 0.44), 1.5, col, z + 2)
 		elseif name == "run" then
-			-- Filled play triangle.
-			local g = P.label(root, {
+			-- Filled play triangle drawn from three strokes.
+			local g = P.frame(root, {
 				size = UDim2.fromOffset(s, s),
-				text = "▶",
-				bold = true,
-				textSize = math.max(10, math.floor(s * 0.72)),
-				color = col,
-				alignX = Enum.TextXAlignment.Center,
 				zIndex = z + 1,
 			})
 			g.Name = "RunGlyph"
+			local t = math.max(1.6, s * 0.16)
+			edgeBar(g, s * 0.26, s * 0.16, s * 0.26, s * 0.84, t, col, z + 1, t / 2)
+			edgeBar(g, s * 0.26, s * 0.16, s * 0.82, s * 0.5, t, col, z + 1, t / 2)
+			edgeBar(g, s * 0.82, s * 0.5, s * 0.26, s * 0.84, t, col, z + 1, t / 2)
 		elseif name == "eye" then
 			-- Lens shape: a flattened ring.
 			local r = math.floor(s * 0.3)
@@ -477,26 +509,25 @@ return function(env)
 			-- Bin with a lid.
 			local w = math.max(5, math.floor(s * 0.56))
 			local x = math.floor((s - w) * 0.5)
-			lineBar(root, x - 2, 3, x + w + 2, 3, 1.4, col, 0, z + 1)
-			lineBar(root, x + w * 0.5 - 2, 1, x + w * 0.5 + 2, 1, 1.4, col, 0, z + 1)
+			lineBar(root, x - 2, 3, w + 4, 1.4, col, 0, z + 1)
+			lineBar(root, x + w * 0.5 - 2, 1, 4, 1.4, col, 0, z + 1)
 			local body = outlineBox(root, x, 4, w, s - 8, col, 1, z + 1, 1.4)
 			body.BackgroundTransparency = 1
-			lineBar(root, x + 2, 6, x + 2, s - 6, 1.2, col, 0, z + 2)
-			lineBar(root, x + w - 2, 6, x + w - 2, s - 6, 1.2, col, 0, z + 2)
+			lineBar(root, x + 2, 6, 1.2, s - 12, col, 0, z + 2)
+			lineBar(root, x + w - 3, 6, 1.2, s - 12, col, 0, z + 2)
 		elseif name == "listTree" then
-			-- Indented list rows.
-			lineBar(root, 2, math.floor(s * 0.24), math.floor(s * 0.3), math.floor(s * 0.24), 1.4, col, 0, z + 1)
-			lineBar(root, 2, math.floor(s * 0.5), math.floor(s * 0.3), math.floor(s * 0.5), 1.4, col, 0, z + 1)
-			lineBar(root, 2, math.floor(s * 0.76), math.floor(s * 0.3), math.floor(s * 0.76), 1.4, col, 0, z + 1)
-			lineBar(root, math.floor(s * 0.42), math.floor(s * 0.24), s - 2, math.floor(s * 0.24), 1.4, col, 0, z + 1)
-			lineBar(root, math.floor(s * 0.42), math.floor(s * 0.5), s - 2, math.floor(s * 0.5), 1.4, col, 0, z + 1)
-			lineBar(root, math.floor(s * 0.42), math.floor(s * 0.76), s - 2, math.floor(s * 0.76), 1.4, col, 0, z + 1)
+			-- Indented list rows: three bullets each with a trailing rule.
+			for _, f in ipairs({ 0.24, 0.5, 0.76 }) do
+				local y = math.floor(s * f)
+				lineBar(root, 2, y, math.floor(s * 0.3), 1.4, col, 0, z + 1)
+				lineBar(root, math.floor(s * 0.42), y, s - 2 - math.floor(s * 0.42), 1.4, col, 0, z + 1)
+			end
 		elseif name == "comment" then
 			-- Speech bubble with a tail.
 			local body = outlineBox(root, 2, 3, s - 5, s - 9, col, 2, z + 1, 1.4)
 			body.BackgroundTransparency = 1
-			lineBar(root, 5, s - 6, 8, s - 2, 1.4, col, 0, z + 2)
-			lineBar(root, 8, s - 2, 10, s - 6, 1.4, col, 0, z + 2)
+			edgeBar(root, 5, s - 6, 8, s - 2, 1.4, col, z + 2)
+			edgeBar(root, 8, s - 2, 10, s - 6, 1.4, col, z + 2)
 		end
 
 		return root
@@ -517,7 +548,7 @@ return function(env)
 	}
 
 	local SETI_FILE_SPECS = {
-		luau = { glyph = "🌙", text = "LU", rgb = { 0, 162, 255 }, boxed = true },
+		luau = { glyph = "LU", rgb = { 0, 162, 255 }, boxed = true },
 		lua = { glyph = "LU", rgb = { 81, 160, 213 }, boxed = true },
 		typescript = { glyph = "TS", rgb = { 49, 120, 198 }, solid = true },
 		javascript = { glyph = "JS", rgb = { 241, 224, 90 }, solid = true, darkText = true },
@@ -525,23 +556,23 @@ return function(env)
 		json = { glyph = "{}", rgb = { 203, 203, 65 } },
 		html = { glyph = "<>", rgb = { 227, 76, 38 } },
 		css = { glyph = "#", rgb = { 66, 165, 245 } },
-		markdown = { glyph = "M↓", rgb = { 81, 154, 186 }, boxed = true },
+		markdown = { glyph = "MD", rgb = { 81, 154, 186 }, boxed = true },
 		rust = { glyph = "RS", rgb = { 222, 165, 132 }, boxed = true },
 		go = { glyph = "GO", rgb = { 0, 173, 216 }, boxed = true },
 		c = { glyph = "C", rgb = { 104, 159, 216 }, boxed = true },
 		cpp = { glyph = "C+", rgb = { 243, 75, 125 }, boxed = true },
 		csharp = { glyph = "C#", rgb = { 23, 134, 0 }, boxed = true },
 		sql = { glyph = "DB", rgb = { 227, 140, 0 }, boxed = true },
-		yaml = { glyph = "Y!", rgb = { 203, 23, 30 } },
+		yaml = { glyph = "YML", rgb = { 203, 23, 30 } },
 		shell = { glyph = "$_", rgb = { 137, 224, 81 } },
-		plaintext = { glyph = "≡", rgb = { 150, 150, 150 } },
+		plaintext = { glyph = "TXT", rgb = { 150, 150, 150 } },
 	}
 
 	local SPECIAL_FILENAMES = {
-		["readme.md"] = { glyph = "ⓘ", rgb = { 79, 193, 255 } },
-		["license"] = { glyph = "⚖", rgb = { 215, 186, 125 } },
-		[".gitignore"] = { glyph = "⎇", rgb = { 241, 76, 76 } },
-		["settings.json"] = { glyph = "⚙", rgb = { 156, 220, 254 } },
+		["readme.md"] = { glyph = "RM", rgb = { 79, 193, 255 } },
+		["license"] = { glyph = "LIC", rgb = { 215, 186, 125 } },
+		[".gitignore"] = { glyph = "GI", rgb = { 241, 76, 76 } },
+		["settings.json"] = { glyph = "CFG", rgb = { 156, 220, 254 } },
 	}
 
 	function M.fileBadge(parent, langOrPath, isDir, zIndex, isExpanded)
@@ -631,7 +662,7 @@ return function(env)
 		P.label(holder, {
 			name = "SetiGlyph",
 			size = UDim2.fromScale(1, 1),
-			text = spec.text or spec.glyph or "≡",
+			text = spec.text or spec.glyph or "TXT",
 			mono = true,
 			bold = true,
 			textSize = theme.type.micro,

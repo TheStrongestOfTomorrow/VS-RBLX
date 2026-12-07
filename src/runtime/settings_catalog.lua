@@ -226,7 +226,7 @@ return function(_env)
 			key = "vault.mode",
 			category = "Security",
 			title = "Zero-Knowledge Master Vault Mode",
-			description = "Controls whether GitHub PATs are encrypted via PBKDF2-HMAC-SHA256 (`encrypted`) or left unencrypted (`off`). Use the 🔐 Vault button in the Topbar to create/unlock/reset.",
+			description = "Controls whether GitHub PATs are encrypted via PBKDF2-HMAC-SHA256 (`encrypted`) or left unencrypted (`off`). Use the Vault button in the Topbar to create/unlock/reset.",
 			kind = "select",
 			options = {
 				{ value = "unset", label = "Ask on Startup" },

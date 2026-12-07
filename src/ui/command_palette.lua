@@ -29,7 +29,7 @@ return function(env)
 		local card = P.frame(backdrop, {
 			name = "CommandPaletteCard",
 			size = UDim2.fromOffset(500, 320),
-			pos = UDim2.new(0.5, 0, 0, 36),
+			pos = UDim2.new(0.5, 0, 0, 8),
 			anchor = Vector2.new(0.5, 0),
 			bg = theme.color.dropdownBg,
 			radius = theme.metrics.radius.xxl,

@@ -257,7 +257,7 @@ return function(env)
 			hoverBg = theme.color.accentHover,
 			color = Color3.fromRGB(255, 255, 255),
 			bold = true,
-			text = "⤢ RESIZE ON — Pull/Push Edges (Tap to Lock)",
+			text = "RESIZE ON - Pull/Push Edges (Tap to Lock)",
 			textSize = theme.type.tiny,
 			radius = theme.metrics.radius.pill,
 			visible = false,

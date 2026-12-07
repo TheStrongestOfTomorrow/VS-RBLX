@@ -133,10 +133,10 @@ return function(env)
 		local _, keyBox = P.input(card, { name = "VaultImportKeyInput", size = UDim2.new(1, 0, 0, 28), pos = UDim2.fromOffset(0, 64), mono = true, placeholder = "Master Vault Key for this backup", zIndex = 232 })
 		keyBox.TextTransparency = 1
 		local mask = P.label(card, { name = "VaultImportKeyMask", size = UDim2.new(1, -20, 0, 28), pos = UDim2.fromOffset(20, 64), text = "", textSize = theme.type.caption, color = theme.color.editorText, truncate = true, zIndex = 234 })
-		keyBox:GetPropertyChangedSignal("Text"):Connect(function() mask.Text = string.rep("•", math.min(#keyBox.Text, 48)) end)
+		keyBox:GetPropertyChangedSignal("Text"):Connect(function() mask.Text = string.rep("*", math.min(#keyBox.Text, 48)) end)
 		local errorLabel = P.label(card, { name = "VaultImportError", size = UDim2.new(1, 0, 0, 18), pos = UDim2.fromOffset(0, 96), text = "", textSize = theme.type.tiny, color = theme.color.bad, truncate = true, zIndex = 232 })
 		P.button(card, { name = "VaultImportCancelBtn", size = UDim2.fromOffset(76, 28), pos = UDim2.new(1, -164, 1, -30), text = "Cancel", textSize = theme.type.tiny, radius = theme.metrics.radius.md, zIndex = 233, onClick = function() overlay.closeModal() end })
-		P.button(card, { name = "VaultImportConfirmBtn", size = UDim2.fromOffset(84, 28), pos = UDim2.new(1, -84, 1, -30), bg = theme.color.accent, text = "Import…", textSize = theme.type.tiny, radius = theme.metrics.radius.md, zIndex = 233, onClick = function()
+		P.button(card, { name = "VaultImportConfirmBtn", size = UDim2.fromOffset(84, 28), pos = UDim2.new(1, -84, 1, -30), bg = theme.color.accent, text = "Import...", textSize = theme.type.tiny, radius = theme.metrics.radius.md, zIndex = 233, onClick = function()
 			overlay.confirm({ title = "Replace active Master Vault?", message = "The selected backup replaces the current encrypted vault only if its key authenticates. Keep a separate backup of the current vault first.", primaryText = "Verify & Replace", onPrimary = function()
 				local ok, result = cryptoVault.importBackup(path, keyBox.Text, true)
 				if not ok then errorLabel.Text = tostring(result); return end
@@ -350,7 +350,7 @@ return function(env)
 			size = UDim2.fromOffset(142, 26),
 			pos = UDim2.fromOffset(148, 90),
 			bg = theme.color.inputBg,
-			text = "Import backup…",
+			text = "Import backup...",
 			textSize = theme.type.tiny,
 			radius = theme.metrics.radius.md,
 			zIndex = 233,

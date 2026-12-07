@@ -55,9 +55,7 @@ return function(env)
 		local scrollLeftBtn = P.button(actionsBar, {
 			name = "ScrollTabsLeftBtn",
 			size = UDim2.fromOffset(20, 24),
-			text = "‹",
-			bold = true,
-			textSize = theme.type.editor,
+			text = "",
 			color = theme.color.muted,
 			radius = theme.metrics.radius.lg,
 			order = -4,
@@ -67,13 +65,18 @@ return function(env)
 				tabsScroll.CanvasPosition = Vector2.new(math.max(0, cx - 150), 0)
 			end,
 		})
+		local scrollLeftGlyph = P.frame(scrollLeftBtn, {
+			name = "ChevronHolder",
+			size = UDim2.fromOffset(14, 14),
+			pos = UDim2.fromOffset(3, 5),
+			zIndex = 24,
+		})
+		icons.codicon(scrollLeftGlyph, "chevronLeft", 14, theme.color.iconMuted, 24)
 
 		local scrollRightBtn = P.button(actionsBar, {
 			name = "ScrollTabsRightBtn",
 			size = UDim2.fromOffset(20, 24),
-			text = "›",
-			bold = true,
-			textSize = theme.type.editor,
+			text = "",
 			color = theme.color.muted,
 			radius = theme.metrics.radius.lg,
 			order = -3,
@@ -83,6 +86,13 @@ return function(env)
 				tabsScroll.CanvasPosition = Vector2.new(cx + 150, 0)
 			end,
 		})
+		local scrollRightGlyph = P.frame(scrollRightBtn, {
+			name = "ChevronHolder",
+			size = UDim2.fromOffset(14, 14),
+			pos = UDim2.fromOffset(3, 5),
+			zIndex = 24,
+		})
+		icons.codicon(scrollRightGlyph, "chevronRight", 14, theme.color.iconMuted, 24)
 
 		local newTabBtn = P.button(actionsBar, {
 			name = "NewTabBtn",
@@ -120,7 +130,7 @@ return function(env)
 				local curActive = codeStore.active(pane)
 				local curId = curActive and curActive.id or nil
 				for idx, d in ipairs(codeStore.tabs) do
-					local prefix = (d.id == curId) and "• " or "   "
+					local prefix = (d.id == curId) and "> " or "   "
 					local dirtySuffix = d.dirty and " *" or ""
 					items[#items + 1] = {
 						label = string.format("%s%d. %s%s", prefix, idx, d.title, dirtySuffix),
@@ -158,7 +168,7 @@ return function(env)
 		})
 
 		-- Language-gated Live Split Preview button (strictly hidden on non-previewable languages!)
-		local previewBtn = P.iconTextButton(actionsBar, {
+		local previewBtn, previewGlyph, previewLabel = P.iconTextButton(actionsBar, {
 			name = "OpenPreviewBtn_" .. pane,
 			size = UDim2.fromOffset(78, 26),
 			bg = theme.color.accent,
@@ -253,8 +263,8 @@ return function(env)
 			scrollRightBtn.Visible = showArrows
 			saveBtn.Visible = not compact
 			splitBtn.Visible = not compact
-			previewBtn.Size = UDim2.fromOffset(compact and 44 or 64, touchTargets and 44 or 26)
-			previewBtn.Text = compact and "◫" or "◫ Preview"
+			previewBtn.Size = UDim2.fromOffset(compact and 40 or 72, touchTargets and 44 or 26)
+			previewLabel.Visible = not compact
 
 			local activeDoc = codeStore.active(pane)
 			local activeId = activeDoc and activeDoc.id or nil
@@ -267,7 +277,8 @@ return function(env)
 			allTabsBtn.Size = UDim2.fromOffset(touchTargets and 44 or 36, btnH)
 			scrollLeftBtn.Size = UDim2.fromOffset(touchTargets and 44 or 20, btnH)
 			scrollRightBtn.Size = UDim2.fromOffset(touchTargets and 44 or 20, btnH)
-			previewBtn.Size = UDim2.fromOffset(touchTargets and 72 or 68, btnH)
+			previewBtn.Size = UDim2.fromOffset(touchTargets and 72 or (compact and 40 or 72), btnH)
+			previewLabel.Visible = not compact
 			runBtn.Size = UDim2.fromOffset(touchTargets and 44 or 30, btnH)
 			saveBtn.Size = UDim2.fromOffset(touchTargets and 46 or 36, btnH)
 			splitBtn.Size = UDim2.fromOffset(touchTargets and 44 or 28, btnH)

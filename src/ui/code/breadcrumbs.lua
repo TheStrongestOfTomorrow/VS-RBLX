@@ -42,7 +42,7 @@ return function(env)
 		local function refresh()
 			local doc = codeStore.active(pane)
 			if not doc then
-				pathBtn.Text = workspaceFs.activeName .. "  ›  (no file open)"
+				pathBtn.Text = workspaceFs.activeName .. "  /  (no file open)"
 				return
 			end
 			local segments = { workspaceFs.activeName }
@@ -56,9 +56,9 @@ return function(env)
 				if sym.line <= curLine then currentSym = sym end
 			end
 			if currentSym then
-				segments[#segments + 1] = "ƒ " .. currentSym.name
+				segments[#segments + 1] = "f " .. currentSym.name
 			end
-			pathBtn.Text = table.concat(segments, "  ›  ")
+			pathBtn.Text = table.concat(segments, "  /  ")
 		end
 
 		pathBtn.Activated:Connect(function()

@@ -394,10 +394,10 @@ return function(env)
 				local lineCount = 1
 				for _ in codeCtx:gmatch("\n") do lineCount = lineCount + 1 end
 				generated = "-- Documented by VS-RBLX Integrated AI (" .. tostring(lineCount) .. " lines)\n" .. codeCtx
-				explanation = string.format("Analyzed %d line(s) of workspace code and added a documentation header. Connect OpenAI / Anthropic / OpenRouter / DeepSeek via `🔑 Key` for deep multi-turn LLM reasoning!", lineCount)
+				explanation = string.format("Analyzed %d line(s) of workspace code and added a documentation header. Connect OpenAI / Anthropic / OpenRouter / DeepSeek via ` Key` for deep multi-turn LLM reasoning!", lineCount)
 			else
-				generated = "-- Tip: Select code or attach #activeFile, or configure an OpenAI / Anthropic / OpenRouter API key via `🔑 Key`."
-				explanation = "VS-RBLX Smart Luau Assistant is ready! Ask for `pcall`, `RemoteEvent`, `TweenService`, `Highlight`, or connect any OpenAI/Anthropic model in `🔑 Key`."
+				generated = "-- Tip: Select code or attach #activeFile, or configure an OpenAI / Anthropic / OpenRouter API key via `Key`."
+				explanation = "VS-RBLX Smart Luau Assistant is ready! Ask for `pcall`, `RemoteEvent`, `TweenService`, `Highlight`, or connect any OpenAI/Anthropic model in `Key`."
 			end
 		else
 			generated = table.concat({
@@ -412,7 +412,7 @@ return function(env)
 				"\t-- Custom frame logic here",
 				"end)",
 			}, "\n")
-			explanation = "Generated a clean `RunService.Heartbeat` Luau scaffold. *(Using built-in zero-key Smart Luau mode — click `🔑 Key` anytime to connect OpenAI, Claude, DeepSeek, OpenRouter, or Ollama!)*"
+			explanation = "Generated a clean `RunService.Heartbeat` Luau scaffold. *(Using built-in zero-key Smart Luau mode — click `Key` anytime to connect OpenAI, Claude, DeepSeek, OpenRouter, or Ollama!)*"
 		end
 
 		local fullReply = explanation .. "\n\n```luau\n" .. generated .. "\n```"
@@ -447,9 +447,9 @@ return function(env)
 		local apiKey = requestApiKey(p.id)
 		if p.requiresKey and apiKey == "" then
 			if cryptoVault.isEncrypted() and not cryptoVault.isUnlocked() then
-				return nil, "🔒 Master Vault is locked — click 🔐 in the Topbar to unlock your encrypted AI key"
+				return nil, "Master Vault is locked - use the Vault button in the Topbar to unlock your encrypted AI key"
 			end
-			return nil, string.format("Missing API key for %s — click `🔑 Key` in the AI header to set it", p.name)
+			return nil, string.format("Missing API key for %s - click `Key` in the AI header to set it", p.name)
 		end
 
 		if p.wire == "anthropic" then

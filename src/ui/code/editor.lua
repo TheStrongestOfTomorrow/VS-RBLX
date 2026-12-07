@@ -402,6 +402,7 @@ return function(env)
 		local gitBarPool = {}
 		local squigglePool = {}
 		local errorLensPool = {}
+		local errorLensIconPool = {}
 		local guidePool = {}
 		local swatchPool = {}
 		local gitLineMarkers = {}
@@ -495,11 +496,17 @@ return function(env)
 				})
 				errorLensPool[slot] = P.label(presentationLayer, {
 					name = "ErrorLens_" .. tostring(slot),
-					size = UDim2.fromOffset(320, theme.sizes.editorLineHeight),
+					size = UDim2.fromOffset(304, theme.sizes.editorLineHeight),
 					mono = true,
 					textSize = theme.type.caption,
 					color = theme.color.bad,
 					truncate = true,
+					visible = false,
+					zIndex = 17,
+				})
+				errorLensIconPool[slot] = P.frame(presentationLayer, {
+					name = "ErrorLensIcon_" .. tostring(slot),
+					size = UDim2.fromOffset(14, 14),
 					visible = false,
 					zIndex = 17,
 				})
@@ -511,7 +518,7 @@ return function(env)
 					zIndex = 19,
 				})
 			end
-			return linePool[slot], numPool[slot], diagDotPool[slot], squigglePool[slot], errorLensPool[slot], gitBarPool[slot]
+			return linePool[slot], numPool[slot], diagDotPool[slot], squigglePool[slot], errorLensPool[slot], gitBarPool[slot], errorLensIconPool[slot]
 		end
 
 		local function ensureGuideWidget(idx)
@@ -683,7 +690,7 @@ return function(env)
 			for ln = firstVisible, lastVisible do
 				slot = slot + 1
 				local lineStr = lexCache.lines[ln] or ""
-				local codeLbl, numLbl, dot, squiggle, errLens, gitBar = ensureRowWidgets(slot)
+				local codeLbl, numLbl, dot, squiggle, errLens, gitBar, errLensIcon = ensureRowWidgets(slot)
 				codeLbl.Visible = not hasSelection
 				codeLbl.Position = UDim2.fromOffset(0, (ln - 1) * lh)
 				codeLbl.Size = UDim2.fromOffset(contentW - gutterW - 16, lh)
@@ -776,18 +783,25 @@ return function(env)
 						squiggle.BackgroundTransparency = isErr and 0.08 or 0.22
 						squiggle.Visible = true
 
-						errLens.Position = UDim2.fromOffset((#lineStr + 3) * charPx, (ln - 1) * lh)
-						errLens.Text = (isErr and "⊗ " or "⚠ ") .. tostring(diagItem.message or "")
+						local lensX = (#lineStr + 3) * charPx
+						errLensIcon:ClearAllChildren()
+						icons.codicon(errLensIcon, isErr and "error" or "warning", 13, sevCol, 18)
+						errLensIcon.Position = UDim2.fromOffset(lensX, (ln - 1) * lh)
+						errLensIcon.Visible = true
+						errLens.Position = UDim2.fromOffset(lensX + 16, (ln - 1) * lh)
+						errLens.Text = tostring(diagItem.message or "")
 						errLens.TextColor3 = sevCol
 						errLens.TextTransparency = 0.25
 						errLens.Visible = true
 					else
 						squiggle.Visible = false
 						errLens.Visible = false
+						errLensIcon.Visible = false
 					end
 				else
 					dot.Visible = false
 					squiggle.Visible = false
+					errLensIcon.Visible = false
 					errLens.Visible = false
 				end
 			end
@@ -895,22 +909,22 @@ return function(env)
 		end
 
 		local KIND_BADGES = {
-			snippet = { icon = "⇥", col = "func" },
-			method = { icon = "ƒ", col = "func" },
-			["function"] = { icon = "ƒ", col = "func" },
-			constructor = { icon = "▣", col = "type" },
-			class = { icon = "▣", col = "type" },
-			property = { icon = "◈", col = "number" },
-			event = { icon = "◆", col = "keyword" },
-			instance = { icon = "⬡", col = "type" },
-			enum = { icon = "∈", col = "number" },
-			executor = { icon = "◉", col = "keyword" },
-			module = { icon = "▤", col = "string" },
-			variable = { icon = "𝑥", col = "ident" },
-			keyword = { icon = "▪", col = "keyword" },
-			builtin = { icon = "λ", col = "func" },
-			type = { icon = "𝑇", col = "type" },
-			symbol = { icon = "◦", col = "comment" },
+			snippet = { icon = "S", col = "func" },
+			method = { icon = "M", col = "func" },
+			["function"] = { icon = "F", col = "func" },
+			constructor = { icon = "O", col = "type" },
+			class = { icon = "C", col = "type" },
+			property = { icon = "P", col = "number" },
+			event = { icon = "E", col = "keyword" },
+			instance = { icon = "I", col = "type" },
+			enum = { icon = "N", col = "number" },
+			executor = { icon = "X", col = "keyword" },
+			module = { icon = "D", col = "string" },
+			variable = { icon = "V", col = "ident" },
+			keyword = { icon = "K", col = "keyword" },
+			builtin = { icon = "B", col = "func" },
+			type = { icon = "T", col = "type" },
+			symbol = { icon = "o", col = "comment" },
 		}
 
 		local function acceptSuggestion(item)

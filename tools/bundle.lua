@@ -241,6 +241,30 @@ local function scanStrings(text)
 	return inString
 end
 
+-- Removes the single optional space that follows a comma.  A comma already
+-- terminates the preceding expression, so the space is pure noise.  The
+-- character after the comma is never inspected, which keeps the rule safe for
+-- every following token (including `--` comments and unary operators).
+local function squeezeCommas(line, inString, base)
+	local n = #line
+	if n == 0 then return line end
+	local out = {}
+	local i = 1
+	local pendingSpace = false
+	while i <= n do
+		local c = line:sub(i, i)
+		if not inString[base + i] and c == "," then
+			out[#out + 1] = ","
+			i = i + 1
+			while i <= n and line:sub(i, i) == " " do i = i + 1 end
+		else
+			out[#out + 1] = c
+			i = i + 1
+		end
+	end
+	return table.concat(out)
+end
+
 local function squeezeOperators(line, inString, base)
 	local n = #line
 	if n == 0 then return line end
@@ -324,6 +348,7 @@ local function compactSource(text)
 			end
 		end
 		entry.text = squeezeOperators(line, inString, entry.base)
+		entry.text = squeezeCommas(entry.text, inString, entry.base)
 	end
 
 	-- Drop blank lines and remember the boundary characters used for joining.
@@ -380,11 +405,59 @@ local function compactSource(text)
 end
 
 local compactFixtureInput = 'local t = {\n\talpha = 1,\n\tbeta = 2,\n}\nlocal s = "a + b"\nlocal n = 1 + 2\nlocal c = f(\n\tx,\n\ty\n)\nreturn t, s, n, c\n'
-local compactFixtureOutput = 'local t = {alpha = 1,beta = 2}\nlocal s = "a + b"\nlocal n = 1+2\nlocal c = f(x,y)\nreturn t, s, n, c'
+local compactFixtureOutput = 'local t = {alpha = 1,beta = 2}\nlocal s = "a + b"\nlocal n = 1+2\nlocal c = f(x,y)\nreturn t,s,n,c'
 if compactSource(compactFixtureInput) ~= compactFixtureOutput then
 	io.stderr:write("Bundle byte compactor changed module semantics.\n")
 	io.stderr:write("expected: " .. string.format("%q", compactFixtureOutput) .. "\n")
 	io.stderr:write("actual:   " .. string.format("%q", compactSource(compactFixtureInput)) .. "\n")
+	os.exit(1)
+end
+
+-- The comma squeeze must never reach inside a string literal.
+local commaFixtureInput = 'local a = "x, y"\nlocal b = f(1, 2)\nlocal c = {1, 2}\nreturn a, b, c\n'
+local commaFixtureOutput = 'local a = "x, y"\nlocal b = f(1,2)\nlocal c = {1,2}\nreturn a,b,c'
+if compactSource(commaFixtureInput) ~= commaFixtureOutput then
+	io.stderr:write("Bundle comma squeeze changed module semantics.\n")
+	io.stderr:write("expected: " .. string.format("%q", commaFixtureOutput) .. "\n")
+	io.stderr:write("actual:   " .. string.format("%q", compactSource(commaFixtureInput)) .. "\n")
+	os.exit(1)
+end
+
+-- Every module calls `env.require("...")` several times.  Rewriting that to a
+-- short local alias keeps the readable source untouched while shaving a few
+-- bytes off each call site, which matters for the published loader budget.
+-- The rewrite is purely syntactic and skips string literals.
+local function aliasRequire(source)
+	local inString = scanStrings(source)
+	local envName = source:match("return%s+function%s*%(%s*([%a_][%w_]*)%s*%)")
+	if not envName then return source end
+	local needle = envName .. ".require("
+	local out = {}
+	local i, n = 1, #source
+	while i <= n do
+		if not inString[i] and source:sub(i, i + #needle - 1) == needle then
+			out[#out + 1] = "req("
+			i = i + #needle
+		else
+			out[#out + 1] = source:sub(i, i)
+			i = i + 1
+		end
+	end
+	local body = table.concat(out)
+	-- Insert the alias right after the module factory header.
+	local header = "return function(" .. envName .. ")"
+	local at = body:find(header, 1, true)
+	if not at then return source end
+	local insertAt = at + #header
+	return body:sub(1, insertAt - 1) .. "\nlocal req=" .. envName .. ".require" .. body:sub(insertAt)
+end
+
+local aliasFixtureInput = 'return function(env)\n\tlocal P = env.require("ui/primitives")\n\tlocal t = env.require("ui/theme")\n\tlocal s = "env.require("\n\treturn P, t, s\nend\n'
+local aliasFixtureOutput = 'return function(env)\nlocal req=env.require\n\tlocal P = req("ui/primitives")\n\tlocal t = req("ui/theme")\n\tlocal s = "env.require("\n\treturn P, t, s\nend\n'
+if aliasRequire(aliasFixtureInput) ~= aliasFixtureOutput then
+	io.stderr:write("Bundle require alias changed module semantics.\n")
+	io.stderr:write("expected: " .. string.format("%q", aliasFixtureOutput) .. "\n")
+	io.stderr:write("actual:   " .. string.format("%q", aliasRequire(aliasFixtureInput)) .. "\n")
 	os.exit(1)
 end
 
@@ -454,8 +527,25 @@ emit("--")
 emit("-- Usage:")
 emit("--     " .. loaderCommand.command)
 emit("--")
-for _, mod in ipairs(modules) do
-	emit(string.format("-- %s %d", mod.id, mod.bytes))
+-- The per-module sizes are informational only, so they are packed onto a few
+-- wrapped lines instead of costing one header line per module.
+do
+	local packed = {}
+	for _, mod in ipairs(modules) do
+		packed[#packed + 1] = string.format("%s:%d", mod.id, mod.bytes)
+	end
+	local line = "-- modules:"
+	local out = {}
+	for _, entry in ipairs(packed) do
+		if #line + #entry + 1 > 100 then
+			out[#out + 1] = line
+			line = "-- " .. entry
+		else
+			line = line .. " " .. entry
+		end
+	end
+	out[#out + 1] = line
+	for _, l in ipairs(out) do emit(l) end
 end
 emit("")
 emit(string.format("local __VSRBLX_BUILD = %q", buildId))
@@ -465,7 +555,7 @@ emit("")
 for _, mod in ipairs(modules) do
 	emit("-- " .. mod.id)
 	emit(string.format('__VSRBLX_MODULES[%q] = (function()', mod.id))
-	mod.startLine, mod.endLine = emit(compactSource(stripCodeIndent(mod.source, true)))
+	mod.startLine, mod.endLine = emit(compactSource(stripCodeIndent(aliasRequire(mod.source), true)))
 	emit("end)()")
 	emit("")
 end

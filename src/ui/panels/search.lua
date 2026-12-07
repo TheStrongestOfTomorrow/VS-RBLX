@@ -89,7 +89,7 @@ return function(env)
 		local statusLbl = P.label(root, {
 			size = UDim2.new(1, 0, 0, 18),
 			pos = UDim2.fromOffset(0, 114),
-			text = "Type a query to search workspace files.",
+			text = "Type a query to search files.",
 			textSize = theme.type.caption,
 			color = theme.color.muted,
 			zIndex = 22,
@@ -108,7 +108,7 @@ return function(env)
 			P.list(resultsScroll, Enum.FillDirection.Vertical, 2)
 			local q = queryBox.Text
 			if q == "" then
-				statusLbl.Text = "Type a query to search workspace files."
+				statusLbl.Text = "Type a query to search files."
 				return
 			end
 			local scan = codeSearch.searchWorkspace(q, {
@@ -120,13 +120,12 @@ return function(env)
 			local ord = 0
 			for _, fileGroup in ipairs(scan.files) do
 				ord = ord + 1
-				P.label(resultsScroll, {
+				P.disclosureHeader(resultsScroll, {
 					size = UDim2.new(1, 0, 0, 20),
+					text = string.format("%s (%d)", fileGroup.path, #fileGroup.matches),
 					bold = true,
 					textSize = theme.type.caption,
 					color = theme.color.tabActiveText,
-					text = string.format("▾ %s (%d)", fileGroup.path, #fileGroup.matches),
-					truncate = true,
 					order = ord,
 					zIndex = 23,
 				})

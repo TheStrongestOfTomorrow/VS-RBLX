@@ -52,7 +52,7 @@ return function(env)
 
 		local connectBtn = P.button(btnRow, {
 			name = "ScmConnectBtn",
-			size = UDim2.fromOffset(88, 24),
+			size = UDim2.new(0.42, -6, 0, 24),
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.listHover,
 			text = "",
@@ -71,16 +71,16 @@ return function(env)
 		icons.codicon(connectGlyph, "cloud", 14, theme.color.sideBarText, 24)
 		P.label(connectBtn, {
 			name = "ConnectLabel",
-			size = UDim2.fromOffset(62, 24),
+			size = UDim2.new(1, -30, 0, 24),
 			pos = UDim2.fromOffset(24, 0),
-			text = "Clone / PAT",
+			text = "Clone",
 			textSize = theme.type.caption,
 			color = theme.color.sideBarText,
 			zIndex = 24,
 		})
 		P.iconTextButton(btnRow, {
 			name = "ScmPullBtn",
-			size = UDim2.fromOffset(64, 24),
+			size = UDim2.new(0.26, -6, 0, 24),
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.listHover,
 			icon = "sync",
@@ -100,12 +100,16 @@ return function(env)
 				end)
 			end,
 		})
-		P.button(btnRow, {
+		P.iconTextButton(btnRow, {
 			name = "ScmBranchBtn",
-			size = UDim2.fromOffset(72, 24),
+			size = UDim2.new(0.34, -6, 0, 24),
 			bg = theme.color.inputBg,
-			hoverBg = theme.color.hover,
-			text = "⎇ Branch",
+			hoverBg = theme.color.listHover,
+			icon = "gitBranch",
+			iconSize = 13,
+			iconInset = 6,
+			color = theme.color.sideBarText,
+			text = "Branch",
 			textSize = theme.type.caption,
 			radius = theme.metrics.radius.lg,
 			order = 3,
@@ -125,7 +129,7 @@ return function(env)
 
 		P.iconTextButton(gistRow, {
 			name = "ImportGistBtn",
-			size = UDim2.fromOffset(106, 22),
+			size = UDim2.new(0.46, -6, 0, 22),
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.listHover,
 			icon = "download",
@@ -141,7 +145,7 @@ return function(env)
 		})
 		P.iconTextButton(gistRow, {
 			name = "PublishGistBtn",
-			size = UDim2.fromOffset(112, 22),
+			size = UDim2.new(0.54, -6, 0, 22),
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.listHover,
 			icon = "upload",
@@ -160,7 +164,7 @@ return function(env)
 			name = "CommitMessageInput",
 			size = UDim2.new(1, 0, 0, 28),
 			pos = UDim2.fromOffset(0, 100),
-			placeholder = "Message (Commit & Push via HTTP)",
+			placeholder = "Message (commit & push)",
 			zIndex = 22,
 		})
 
@@ -206,7 +210,7 @@ return function(env)
 			size = UDim2.fromOffset(82, 20),
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.hover,
-			text = "− Unstage All",
+			text = "Unstage All",
 			textSize = theme.type.tiny,
 			radius = theme.metrics.radius.md,
 			order = 2,
@@ -289,7 +293,7 @@ return function(env)
 					name = (isStaged and "Unstage_" or "Stage_") .. ch.path,
 					size = UDim2.fromOffset(20, 20),
 					pos = UDim2.new(1, -42, 0, 1),
-					text = isStaged and "−" or "+",
+					text = isStaged and "-" or "+",
 					bold = true,
 					textSize = theme.type.small,
 					radius = theme.metrics.radius.md,
@@ -323,9 +327,9 @@ return function(env)
 		local function refresh()
 			local st = gitState.status()
 			if st.repo then
-				repoStatusLbl.Text = string.format("⎇ %s @ %s (%s)", st.repo, st.branch or "main", tostring(st.headSha or "local"):sub(1, 7))
+				repoStatusLbl.Text = string.format("%s @ %s (%s)", st.repo, st.branch or "main", tostring(st.headSha or "local"):sub(1, 7))
 			else
-				repoStatusLbl.Text = "Local Workspace (Click Clone / PAT to link GitHub)"
+				repoStatusLbl.Text = "Local Workspace (not linked)"
 			end
 
 			listScroll:ClearAllChildren()
@@ -366,7 +370,7 @@ return function(env)
 						mono = true,
 						textSize = theme.type.caption,
 						color = theme.color.sideBarText,
-						text = string.format("● %s  %s (%s)", tostring(c.sha or ""):sub(1, 7), tostring(c.message or ""), tostring(c.time or "")),
+						text = string.format("%s  %s (%s)", tostring(c.sha or ""):sub(1, 7), tostring(c.message or ""), tostring(c.time or "")),
 						truncate = true,
 						order = ord,
 						zIndex = 23,

@@ -51,14 +51,18 @@ return function(env)
 				end
 			end,
 		})
-		P.button(btnRow, {
+		P.iconTextButton(btnRow, {
 			name = "StopTasksBtn",
 			size = UDim2.new(0.32, -3, 1, 0),
 			pos = UDim2.new(0.68, 6, 0, 0),
 			bg = theme.color.bad,
 			color = Color3.fromRGB(255, 255, 255),
+			iconColor = Color3.fromRGB(255, 255, 255),
+			icon = "stop",
+			iconSize = 11,
+			iconInset = 7,
 			bold = true,
-			text = "■ Stop",
+			text = "Stop",
 			textSize = theme.type.small,
 			radius = theme.metrics.radius.lg,
 			zIndex = 23,
@@ -69,13 +73,13 @@ return function(env)
 		})
 
 		-- Watch expressions
-		P.label(root, {
+		P.disclosureHeader(root, {
 			size = UDim2.new(1, 0, 0, 20),
 			pos = UDim2.fromOffset(0, 64),
+			text = "WATCH EXPRESSIONS",
 			bold = true,
 			textSize = theme.type.caption,
 			color = theme.color.sideBarText,
-			text = "▾ WATCH EXPRESSIONS",
 			zIndex = 22,
 		})
 

@@ -117,7 +117,6 @@ return function(env)
 		if splash then pcall(splash.step, "Building VS Code workbench...", 0.85) end
 
 		local win = windowMod.new(screenGui)
-		local palette = commandPaletteMod.new(screenGui)
 
 		local TITLE_H = theme.sizes.titleBar
 		local STATUS_H = theme.sizes.statusBar
@@ -155,8 +154,8 @@ return function(env)
 			onToggleResizeMode = function()
 				local on = win.toggleResizeMode()
 				overlay.toast(
-					on and "⤢ Resize Mode ON — Push/Pull any edge or corner (Tap ⤢ again to lock & move)"
-						or "⤢ Resize Mode OFF — Window locked, drag Topbar to move freely",
+					on and "Resize Mode ON — Push/Pull any edge or corner (tap again to lock & move)"
+						or "Resize Mode OFF — Window locked, drag Topbar to move freely",
 					on and "info" or "good",
 					2.4
 				)
@@ -186,6 +185,11 @@ return function(env)
 			clip = true,
 			zIndex = 11,
 		})
+
+		-- The quick-open palette lives inside the workbench body so it stays
+		-- aligned with the (draggable, resizable) window instead of floating
+		-- over the whole screen.
+		local palette = commandPaletteMod.new(workbenchBody)
 
 		-- Tap-to-dismiss backdrop when Acode Mobile Slide-Over Drawer is open
 		local drawerBackdrop = P.button(workbenchBody, {
@@ -684,7 +688,7 @@ return function(env)
 			reflowWorkbench()
 			if not opts.silent then
 				overlay.toast(
-					mobileMode and "📱 Acode Mobile Mode enabled (☰ drawer, 42px tabs & Quick-Keys)" or "Switched to Desktop VS Code Mode",
+					mobileMode and "Acode Mobile Mode enabled (drawer, 42px tabs & Quick-Keys)" or "Switched to Desktop VS Code Mode",
 					"good",
 					2.6
 				)
@@ -776,10 +780,10 @@ return function(env)
 				win.resetAutoSize()
 			end, { "window.resetSize" })
 
-			reg("window.toggleResizeMode", "Toggle Resize Mode (⤢ Push/Pull Edges ON/OFF)", "Window", nil, function()
+			reg("window.toggleResizeMode", "Toggle Resize Mode (Push/Pull Edges ON/OFF)", "Window", nil, function()
 				local on = win.toggleResizeMode()
 				overlay.toast(
-					on and "⤢ Resize Mode ON — Pull/push any edge or corner" or "⤢ Resize Mode OFF — Drag Topbar to move freely",
+					on and "Resize Mode ON — Pull/push any edge or corner" or "Resize Mode OFF — Drag Topbar to move freely",
 					on and "info" or "good",
 					2.2
 				)
@@ -1326,7 +1330,7 @@ return function(env)
 						onClick = function() commands.run("github.pull") end,
 					},
 					{
-						label = "⎇ Open Source Control View",
+						label = "Open Source Control View",
 						shortcut = "Ctrl+Shift+G",
 						onClick = function() selectViewlet("scm", false) end,
 					},

@@ -112,7 +112,7 @@ return function(env)
 
 		local pool = providers.apiKeyPoolStatus(p.id)
 		P.label(card, { size = UDim2.new(1, 0, 0, 16), pos = UDim2.fromOffset(0, 178), text = "Optional explicit key pool (up to 5); keys stay masked and rotate only after rate limits.", textSize = theme.type.micro, color = theme.color.muted, truncate = true, zIndex = 233 })
-		P.button(card, { name = "AiKeyPoolManageBtn", size = UDim2.fromOffset(174, 24), pos = UDim2.fromOffset(0, 198), bg = theme.color.inputBg, text = pool.enabled and ("Manage pool · " .. tostring(pool.count) .. " keys") or "Set provider key pool…", textSize = theme.type.micro, radius = theme.metrics.radius.md, zIndex = 233, onClick = function()
+		P.button(card, { name = "AiKeyPoolManageBtn", size = UDim2.fromOffset(174, 24), pos = UDim2.fromOffset(0, 198), bg = theme.color.inputBg, text = pool.enabled and ("Manage pool · " .. tostring(pool.count) .. " keys") or "Set provider key pool...", textSize = theme.type.micro, radius = theme.metrics.radius.md, zIndex = 233, onClick = function()
 			overlay.prompt({ title = "Provider key pool", placeholder = "key-one, key-two (max 5)", onConfirm = function(value)
 				local keys = {}; for item in tostring(value or ""):gmatch("[^,]+") do keys[#keys + 1] = util.trim(item) end
 				local ok, err = providers.setApiKeyPool(p.id, keys, true)
@@ -240,7 +240,7 @@ return function(env)
 			for _, thread in ipairs(matches) do
 				local threadId = thread.id
 				items[#items + 1] = {
-					label = (thread.archived and "▣ " or (thread.active and "● " or "  ")) .. thread.title,
+					label = (thread.archived and "[archived] " or "") .. thread.title,
 					shortcut = tostring(thread.messageCount) .. " msgs",
 					onClick = function()
 						local ok, err = agentLoop.switchThread(threadId)
@@ -350,7 +350,7 @@ return function(env)
 						size = UDim2.fromOffset(68, 26),
 						pos = UDim2.fromOffset(96, 44),
 						bg = theme.color.sideBar,
-						text = goal.status == "blocked" and "Unblock" or "Block…",
+						text = goal.status == "blocked" and "Unblock" or "Block...",
 						textSize = theme.type.micro,
 						radius = theme.metrics.radius.md,
 						zIndex = 235,
@@ -432,7 +432,7 @@ return function(env)
 				size = UDim2.fromOffset(118, 28),
 				pos = UDim2.fromOffset(90, 0),
 				bg = theme.color.sideBar,
-				text = "Context note…",
+				text = "Context note...",
 				textSize = theme.type.tiny,
 				radius = theme.metrics.radius.md,
 				zIndex = 236,
@@ -767,7 +767,7 @@ return function(env)
 			for _, thread in ipairs(agentLoop.listThreads()) do
 				local threadId = thread.id
 				menuItems[#menuItems + 1] = {
-					label = (thread.archived and "▣ " or (thread.active and "● " or "  ")) .. thread.title,
+					label = (thread.archived and "[archived] " or "") .. thread.title,
 					shortcut = tostring(thread.messageCount),
 					onClick = function()
 						local ok, err = agentLoop.switchThread(threadId)
@@ -792,7 +792,7 @@ return function(env)
 			end
 			if agentLoop.hasCheckpoint() then
 				menuItems[#menuItems + 1] = {
-					label = "Resume saved AI checkpoint…",
+					label = "Resume saved AI checkpoint...",
 					onClick = function()
 						task.spawn(function()
 							local reply, err = agentLoop.resumeCheckpoint()
@@ -961,9 +961,29 @@ return function(env)
 		})
 		providerBtn.BackgroundTransparency = 0
 
+		local providerLabel = P.label(providerBtn, {
+			name = "ProviderLabel",
+			size = UDim2.new(1, -34, 1, 0),
+			pos = UDim2.fromOffset(8, 0),
+			text = "",
+			mono = true,
+			textSize = theme.type.tiny,
+			color = theme.color.sideBarText,
+			alignX = Enum.TextXAlignment.Left,
+			truncate = true,
+			zIndex = 23,
+		})
+		local providerChevron = P.frame(providerBtn, {
+			name = "ProviderChevron",
+			size = UDim2.fromOffset(14, 14),
+			pos = UDim2.new(1, -20, 0.5, -7),
+			zIndex = 23,
+		})
+		icons.codicon(providerChevron, "chevronDown", 14, theme.color.iconMuted, 23)
+
 		local function refreshProviderLabel()
 			local p = providers.getProvider()
-			providerBtn.Text = string.format("  ▾ %s · %s", p.name, providers.activeModel())
+			providerLabel.Text = string.format("%s · %s", p.name, providers.activeModel())
 		end
 
 		providerBtn.MouseButton1Click:Connect(function()
@@ -1202,7 +1222,7 @@ return function(env)
 			textSize = theme.type.micro,
 			color = theme.color.muted,
 			truncate = true,
-			text = "Project UAI integration · MIT © CarlDV / Project-Ptolemy",
+			text = "Project UAI · MIT © CarlDV",
 			zIndex = 23,
 		})
 
@@ -1241,7 +1261,7 @@ return function(env)
 				end
 				for index, hunk in ipairs(hunks) do
 					local row = P.frame(list, { name = "AiProposalHunk_" .. index, size = UDim2.new(1, 0, 0, 72), bg = theme.color.inputBg, radius = theme.metrics.radius.lg, order = index, zIndex = 233 })
-					local beforeText = #hunk.oldLines > 0 and ("− " .. table.concat(hunk.oldLines, "\n− ")) or "(insertion)"
+					local beforeText = #hunk.oldLines > 0 and ("- " .. table.concat(hunk.oldLines, "\n- ")) or "(insertion)"
 					local afterText = #hunk.newLines > 0 and ("+ " .. table.concat(hunk.newLines, "\n+ ")) or "(deletion)"
 					P.label(row, { size = UDim2.new(1, -82, 0, 30), pos = UDim2.fromOffset(5, 2), text = beforeText .. "\n" .. afterText, textSize = theme.type.micro, color = theme.color.sideBarText, wrap = true, truncate = true, zIndex = 234 })
 					P.button(row, { name = "AiApplyHunkBtn_" .. index, size = UDim2.fromOffset(72, 26), pos = UDim2.new(1, -76, 0.5, -13), bg = theme.color.accent, text = "Apply hunk", textSize = theme.type.micro, radius = theme.metrics.radius.md, zIndex = 235, onClick = function()
@@ -1281,7 +1301,7 @@ return function(env)
 			if #agentLoop.messages == 0 and not agentLoop.pendingApproval then
 				local welcome = P.frame(transcript, {
 					name = "AiWelcomeCard",
-					size = UDim2.new(1, 0, 0, 124),
+					size = UDim2.new(1, 0, 0, 146),
 					bg = theme.color.inputBg,
 					radius = theme.metrics.radius.xl,
 					border = theme.color.border,
@@ -1304,22 +1324,25 @@ return function(env)
 					alignY = Enum.TextYAlignment.Top,
 					textSize = theme.type.caption,
 					color = theme.color.muted,
-					text = "• Press Ctrl+I inside any file for inline code edits & diff preview.\n• Works immediately in Smart Luau mode, or click 🔑 to connect OpenAI, Claude, DeepSeek, or OpenRouter.\n• Inspired by Project UAI's MIT agent architecture.",
+					text = "- Press Ctrl+I inside any file for inline code edits & diff preview.\n- Works immediately in Smart Luau mode, or use the API key button to connect OpenAI, Claude, DeepSeek, or OpenRouter.\n- Inspired by Project UAI's MIT agent architecture.",
 					zIndex = 23,
 				})
+				-- The quick actions stack instead of sharing a row so a long
+				-- caption never runs past the panel edge.
 				local quickRow = P.frame(welcome, {
-					size = UDim2.new(1, 0, 0, 22),
-					pos = UDim2.new(0, 0, 1, -22),
+					size = UDim2.new(1, 0, 0, 44),
+					pos = UDim2.new(0, 0, 1, -44),
 					zIndex = 23,
 				})
-				P.list(quickRow, Enum.FillDirection.Horizontal, 4)
+				P.list(quickRow, Enum.FillDirection.Vertical, 4)
 				for idx, qPrompt in ipairs({ "Wrap active code in pcall", "Generate RemoteEvent snippet" }) do
 					local qp = qPrompt
 					local qb = P.button(quickRow, {
-						size = UDim2.fromOffset(#qp * 5 + 18, 20),
+						size = UDim2.new(1, 0, 0, 20),
 						bg = theme.color.editor,
 						hoverBg = theme.color.hover,
-						text = qp,
+						alignX = Enum.TextXAlignment.Left,
+						text = "",
 						textSize = theme.type.tiny,
 						color = theme.color.accent,
 						radius = theme.metrics.radius.lg,
@@ -1336,6 +1359,22 @@ return function(env)
 						end,
 					})
 					qb.BackgroundTransparency = 0
+					qb.TextTruncate = Enum.TextTruncate.AtEnd
+					local qPad = P.frame(qb, {
+						size = UDim2.new(1, 0, 1, 0),
+						pos = UDim2.fromOffset(8, 0),
+						zIndex = 25,
+					})
+					qPad.BackgroundTransparency = 1
+					P.label(qPad, {
+						size = UDim2.new(1, -12, 1, 0),
+						text = qp,
+						textSize = theme.type.tiny,
+						color = theme.color.accent,
+						alignX = Enum.TextXAlignment.Left,
+						truncate = true,
+						zIndex = 25,
+					})
 				end
 				return
 			end
@@ -1420,14 +1459,17 @@ return function(env)
 						})
 						applyBtn.BackgroundTransparency = 0
 
-						local diffBtn = P.button(actRow, {
+						local diffBtn = P.iconTextButton(actRow, {
 							name = "AiDiffCodeBtn_" .. tostring(idx),
-							size = UDim2.fromOffset(64, 20),
+							size = UDim2.fromOffset(66, 20),
 							bg = theme.color.editor,
 							hoverBg = theme.color.hover,
-							text = "◫ Diff",
-							textSize = theme.type.tiny,
+							icon = "diff",
+							iconSize = 12,
+							iconInset = 5,
 							color = theme.color.sideBarText,
+							text = "Diff",
+							textSize = theme.type.tiny,
 							radius = theme.metrics.radius.md,
 							order = 2,
 							zIndex = 24,

@@ -31,31 +31,31 @@ return function(env)
 		["theme-pack"] = {
 			id = "theme-pack",
 			label = "Color Theme Pack",
-			badge = "🎨 THEME",
+			badge = "THEME",
 			desc = "Declarative `#RRGGBB` workbench & syntax color palette.",
 		},
 		["snippet-pack"] = {
 			id = "snippet-pack",
 			label = "Language Snippet Pack",
-			badge = "⇥ SNIPPETS",
+			badge = "SNIPPETS",
 			desc = "Declarative autocomplete snippet triggers (`$0` cursor stops).",
 		},
 		["command-macro"] = {
 			id = "command-macro",
 			label = "Safe Command Macro",
-			badge = "⚡ MACRO",
+			badge = "MACRO",
 			desc = "Allowlisted multi-step IDE actions (no raw code execution).",
 		},
 		["keymap-preset"] = {
 			id = "keymap-preset",
 			label = "Keybinding Preset",
-			badge = "⌨ KEYMAP",
+			badge = "KEYMAP",
 			desc = "Maps keyboard chords to built-in VS-RBLX command IDs.",
 		},
 		["toolbar-tool"] = {
 			id = "toolbar-tool",
 			label = "Editor Quick-Tool",
-			badge = "🛠 TOOL",
+			badge = "TOOL",
 			desc = "Safe declarative text transform or boilerplate header inserter.",
 		},
 	}
@@ -740,8 +740,8 @@ return function(env)
 			template = "toolbar-tool",
 			tools = {
 				{ id = "sortLines", label = "AZ Sort Lines", transform = "sortLines" },
-				{ id = "trimLines", label = "✂ Trim Spaces", transform = "trimLines" },
-				{ id = "wrapPcall", label = "🛡 Wrap pcall", transform = "wrapPcall" },
+				{ id = "trimLines", label = "Trim Spaces", transform = "trimLines" },
+				{ id = "wrapPcall", label = "Wrap pcall", transform = "wrapPcall" },
 			},
 		},
 	}

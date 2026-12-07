@@ -113,7 +113,7 @@ return function(env)
 			bold = true,
 			textSize = 11,
 			color = theme.color.tabActiveText,
-			text = "🎯 Click/Tap any 3D Part or GUI to insert path...",
+			text = "Click/Tap any 3D Part or GUI to insert path...",
 			truncate = true,
 			zIndex = 281,
 		})
@@ -138,9 +138,9 @@ return function(env)
 				if input.UserInputType == Enum.UserInputType.MouseMovement and bannerLbl then
 					local hovered = resolveTargetAtScreenPos(input.Position.X, input.Position.Y)
 					if hovered then
-						bannerLbl.Text = "🎯 " .. robloxExplorer.luauPathOf(hovered)
+						bannerLbl.Text = robloxExplorer.luauPathOf(hovered)
 					else
-						bannerLbl.Text = "🎯 Click/Tap any 3D Part or GUI to insert path..."
+						bannerLbl.Text = "Click/Tap any 3D Part or GUI to insert path..."
 					end
 				end
 			end)

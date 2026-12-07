@@ -101,7 +101,7 @@ return function(env)
 			local perms = tostring((extensionHub.ALLOWED_TEMPLATES[tostring(manifest.template or "")] or {}).desc or "Declarative template restrictions apply")
 			local discussion = issueUrl ~= "" and ("https://github.com/" .. extensionHub.hubRepo .. "/issues/" .. tostring(item.parentIssueNumber or item.issueNumber or "")) or "Not available in CDN metadata"
 			local function renderDetails(communityBody, communityTitle)
-				local text = table.concat({ "# " .. tostring(communityTitle or manifest.name or extId), "", tostring(manifest.summary or "No published summary."), "", "## README / Submission details", communityBody ~= "" and communityBody or "Fetching the source issue… (if unavailable, the static registry does not include a separate README).", "", "## Compatibility", compat, "", "## Permission model", perms, "Community extensions are declarative and limited to approved templates; no arbitrary code execution, network, filesystem, credential, or live-game mutation access is provided.", "", "## Version provenance", "Selected release: v" .. tostring(manifest.version or "0.0.0") .. " · issue #" .. tostring(item.issueNumber or "unknown"), "Verified version entries: " .. tostring(item.versionCount or 1) .. " · parent issue #" .. tostring(item.parentIssueNumber or item.issueNumber or "unknown"), "", "## Community discussion", discussion, "Comments reported by registry: " .. tostring(item.comments or 0) }, "\n")
+				local text = table.concat({ "# " .. tostring(communityTitle or manifest.name or extId), "", tostring(manifest.summary or "No published summary."), "", "## README / Submission details", communityBody ~= "" and communityBody or "Fetching the source issue... (if unavailable, the static registry does not include a separate README).", "", "## Compatibility", compat, "", "## Permission model", perms, "Community extensions are declarative and limited to approved templates; no arbitrary code execution, network, filesystem, credential, or live-game mutation access is provided.", "", "## Version provenance", "Selected release: v" .. tostring(manifest.version or "0.0.0") .. " · issue #" .. tostring(item.issueNumber or "unknown"), "Verified version entries: " .. tostring(item.versionCount or 1) .. " · parent issue #" .. tostring(item.parentIssueNumber or item.issueNumber or "unknown"), "", "## Community discussion", discussion, "Comments reported by registry: " .. tostring(item.comments or 0) }, "\n")
 				detailsText.Text = text
 				detailsText.Size = UDim2.new(1, -8, 0, math.max(300, #text / 90 * 14))
 			end
@@ -139,7 +139,7 @@ return function(env)
 
 			local card = P.frame(scroll, {
 				name = "ExtCard_" .. extId,
-				size = UDim2.new(1, 0, 0, 86),
+				size = UDim2.new(1, 0, 0, 96),
 				bg = theme.color.inputBg,
 				radius = theme.metrics.radius.xl,
 				border = scan.ok and theme.color.border or theme.color.bad,
@@ -149,7 +149,7 @@ return function(env)
 			P.pad(card, 6, 8, 6, 8)
 
 			P.label(card, {
-				size = UDim2.new(1, -78, 0, 16),
+				size = UDim2.new(1, -82, 0, 16),
 				bold = true,
 				textSize = theme.type.small,
 				color = theme.color.tabActiveText,
@@ -162,8 +162,8 @@ return function(env)
 			local badgeCol = scan.ok and theme.color.good or theme.color.bad
 			local badgeRow = P.frame(card, {
 				name = "ExtScanBadge_" .. extId,
-				size = UDim2.fromOffset(74, 16),
-				pos = UDim2.new(1, -74, 0, 0),
+				size = UDim2.fromOffset(76, 16),
+				pos = UDim2.new(1, -76, 0, 0),
 				zIndex = 24,
 			})
 			local badgeGlyph = P.frame(badgeRow, {
@@ -175,7 +175,7 @@ return function(env)
 			icons.codicon(badgeGlyph, scan.ok and "shield" or "error", 12, badgeCol, 25)
 			P.label(badgeRow, {
 				name = "ExtScanBadgeText_" .. extId,
-				size = UDim2.fromOffset(60, 16),
+				size = UDim2.fromOffset(58, 16),
 				pos = UDim2.fromOffset(15, 0),
 				bold = true,
 				mono = true,
@@ -194,13 +194,14 @@ return function(env)
 				item.issueNumber and (" (#" .. tostring(item.issueNumber) .. ")") or ""
 			)
 			P.label(card, {
-				size = UDim2.new(1, 0, 0, 14),
+				size = UDim2.new(1, 0, 0, 26),
 				pos = UDim2.fromOffset(0, 17),
 				mono = true,
 				textSize = theme.type.tiny,
 				color = theme.color.accent,
 				text = metaLine,
-				truncate = true,
+				wrap = true,
+				alignY = Enum.TextYAlignment.Top,
 				zIndex = 24,
 			})
 
@@ -209,7 +210,7 @@ return function(env)
 				or ("Blocked: " .. tostring((scan.findings and scan.findings[1]) or "Failed template/malware verification"))
 			P.label(card, {
 				size = UDim2.new(1, 0, 0, 18),
-				pos = UDim2.fromOffset(0, 32),
+				pos = UDim2.fromOffset(0, 45),
 				textSize = theme.type.tiny,
 				color = scan.ok and theme.color.muted or theme.color.bad,
 				text = summaryStr,
@@ -311,12 +312,12 @@ return function(env)
 
 			local function addSection(title)
 				ord = ord + 1
-				P.label(scroll, {
+				P.disclosureHeader(scroll, {
 					size = UDim2.new(1, 0, 0, 20),
+					text = title,
 					bold = true,
 					textSize = theme.type.caption,
 					color = theme.color.tabActiveText,
-					text = "▾ " .. title,
 					order = ord,
 					zIndex = 23,
 				})
@@ -339,7 +340,7 @@ return function(env)
 					or (extensionHub.lastSyncSource == "github_api" and " · Live API" or "")
 				P.label(syncCard, {
 					size = UDim2.new(1, 0, 0, 16),
-					text = "5-Template Marketplace (10/page + Sub-Issue SemVer)" .. srcTag,
+					text = "5-Template Marketplace (10/page)" .. srcTag,
 					bold = true,
 					textSize = theme.type.tiny,
 					color = theme.color.good,
@@ -374,7 +375,7 @@ return function(env)
 					size = UDim2.new(1, 0, 0, 24),
 					pos = UDim2.fromOffset(0, 44),
 					value = searchQuery,
-					placeholder = "⌕ Filter extensions by name, @author, or id...",
+					placeholder = "Filter by name or @author",
 					zIndex = 24,
 					onCommit = function(val)
 						searchQuery = tostring(val or "")
@@ -509,7 +510,7 @@ return function(env)
 				end
 
 				-- Verified Official 5-Template Starter Packs
-				addSection("OFFICIAL VERIFIED 5-TEMPLATE PACKS (5)")
+				addSection("OFFICIAL VERIFIED PACKS (5)")
 				for _, starter in ipairs(extensionHub.STARTER_CATALOG) do
 					local entry = {
 						manifest = starter,
