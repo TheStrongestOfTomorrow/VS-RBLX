@@ -254,10 +254,10 @@ return function(env)
 		local entries = workspaceFs.listTree(dirRel)
 		for idx, e in ipairs(entries) do
 			local isLast = (idx == #entries)
-			local branch = isLast and "└── " or "├── "
+			local branch = isLast and "\\-- " or "|-- "
 			outLines[#outLines + 1] = indent .. branch .. e.name .. (e.isDir and "/" or "")
 			if e.isDir then
-				buildAsciiTree(e.path, indent .. (isLast and "    " or "│   "), outLines, depth + 1)
+				buildAsciiTree(e.path, indent .. (isLast and "    " or "|   "), outLines, depth + 1)
 			end
 		end
 	end
@@ -522,7 +522,7 @@ return function(env)
 				if not inst then writeLine("rblx tree: " .. tostring(err)) return end
 				local out = { robloxExplorer.luauPathOf(inst) .. " [" .. tostring(inst.ClassName) .. "]" }
 				for _, ch in ipairs(robloxExplorer.childrenOf(inst, 40)) do
-					out[#out + 1] = string.format("  ├── %s (%s)", ch.name, ch.className)
+					out[#out + 1] = string.format("  |-- %s (%s)", ch.name, ch.className)
 				end
 				writeLine(table.concat(out, "\n"))
 			elseif sub == "props" then

@@ -54,11 +54,18 @@ return function(env)
 			zIndex = 21,
 		})
 
+		local previewGlyph = P.frame(header, {
+			name = "PreviewGlyph",
+			size = UDim2.fromOffset(14, 14),
+			pos = UDim2.fromOffset(8, math.floor((theme.sizes.tabBar - 2 - 14) * 0.5)),
+			zIndex = 23,
+		})
+		icons.codicon(previewGlyph, "eye", 14, theme.color.iconForeground, 23)
 		local titleLbl = P.label(header, {
 			name = "PreviewTitleLabel",
-			size = UDim2.new(1, -146, 1, 0),
-			pos = UDim2.fromOffset(12, 0),
-			text = "◫ LIVE PREVIEW",
+			size = UDim2.new(1, -162, 1, 0),
+			pos = UDim2.fromOffset(26, 0),
+			text = "LIVE PREVIEW",
 			bold = true,
 			textSize = theme.type.caption,
 			color = theme.color.tabActiveText,
@@ -75,12 +82,16 @@ return function(env)
 
 		local renderDoc
 
-		P.button(btnRow, {
+		P.iconTextButton(btnRow, {
 			name = "RefreshPreviewBtn",
-			size = UDim2.fromOffset(62, 24),
+			size = UDim2.fromOffset(70, 24),
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.hover,
-			text = "↻ Sync",
+			icon = "refresh",
+			iconSize = 13,
+			iconInset = 7,
+			color = theme.color.tabActiveText,
+			text = "Sync",
 			textSize = theme.type.caption,
 			radius = theme.metrics.radius.lg,
 			order = 1,
@@ -147,7 +158,7 @@ return function(env)
 				return resolveWorkspaceFile(href, doc.path)
 			end)
 			local sheetInfo = #parsed.linkedSheets > 0 and (" + " .. table.concat(parsed.linkedSheets, ", ")) or ""
-			titleLbl.Text = string.format("◫ PREVIEW: %s%s", doc.title, sheetInfo)
+			titleLbl.Text = string.format("PREVIEW: %s%s", doc.title, sheetInfo)
 
 			local canvasBg = (parsed.bodyStyle and parsed.bodyStyle.bg) or Color3.fromRGB(248, 250, 252)
 			local defaultTxtCol = (parsed.bodyStyle and parsed.bodyStyle.color) or Color3.fromRGB(24, 28, 36)
@@ -179,7 +190,7 @@ return function(env)
 				mono = true,
 				textSize = theme.type.caption,
 				color = Color3.fromRGB(190, 205, 230),
-				text = string.format("%s  —  local://%s%s", parsed.title, doc.path ~= "" and doc.path or doc.title, sheetInfo),
+				text = string.format("%s  -  local://%s%s", parsed.title, doc.path ~= "" and doc.path or doc.title, sheetInfo),
 				truncate = true,
 				zIndex = 19,
 			})
@@ -270,7 +281,7 @@ return function(env)
 						zIndex = 19,
 					}).AutomaticSize = Enum.AutomaticSize.Y
 				else
-					local prefix = node.tag == "li" and "• " or ""
+					local prefix = node.tag == "li" and "- " or ""
 					local lbl = P.label(browserCard, {
 						size = UDim2.new(1, 0, 0, 0),
 						text = prefix .. tostring(node.text or ""),
@@ -290,7 +301,7 @@ return function(env)
 
 		local function renderCss(doc)
 			local parsed = previewEngine.parseCss(doc.content)
-			titleLbl.Text = string.format("◫ CSS DESIGN PREVIEW: %s (%d rules)", doc.title, #parsed.rules)
+			titleLbl.Text = string.format("CSS DESIGN PREVIEW: %s (%d rules)", doc.title, #parsed.rules)
 
 			-- If workspace has an HTML file, offer 1-click jump to preview HTML+CSS together!
 			for _, fPath in ipairs(workspaceFs.allFiles()) do
@@ -407,7 +418,7 @@ return function(env)
 		end
 
 		local function renderMarkdown(doc)
-			titleLbl.Text = "◫ MARKDOWN PREVIEW: " .. doc.title
+			titleLbl.Text = "MARKDOWN PREVIEW: " .. doc.title
 			local blocks = previewEngine.parseMarkdown(doc.content)
 			for idx, b in ipairs(blocks) do
 				if b.kind == "heading" then
@@ -494,7 +505,7 @@ return function(env)
 						zIndex = 18,
 					})
 				elseif b.kind == "task" or b.kind == "bullet" or b.kind == "numbered" then
-					local prefix = "•  "
+					local prefix = "-  "
 					if b.kind == "task" then
 						prefix = b.checked and "[x]  " or "[ ]  "
 					elseif b.kind == "numbered" then
@@ -561,7 +572,7 @@ return function(env)
 
 		local function renderStructuredTree(doc)
 			local parsed = previewEngine.parseStructuredData(doc.content, doc.langId)
-			titleLbl.Text = string.format("◫ %s TREE INSPECTOR: %s", (parsed.format or doc.langId):upper(), doc.title)
+			titleLbl.Text = string.format("%s TREE INSPECTOR: %s", (parsed.format or doc.langId):upper(), doc.title)
 			if not parsed.ok then
 				local errCard = P.frame(scroll, {
 					name = "PreviewSyntaxErrorCard",
@@ -579,7 +590,7 @@ return function(env)
 					textSize = theme.type.small,
 					color = theme.color.bad,
 					wrap = true,
-					text = "⊗ Parse Error: " .. tostring(parsed.error),
+					text = "Parse Error: " .. tostring(parsed.error),
 					zIndex = 18,
 				})
 				return
@@ -601,13 +612,7 @@ return function(env)
 						bold = true,
 						textSize = theme.type.small,
 						color = theme.color.accent,
-						text = string.format(
-							"%s%s %s  (%d items)",
-							string.rep("   ", depth),
-							isCollapsed and "▸" or "▾",
-							keyLabel,
-							#keys
-						),
+						text = "",
 						order = ord,
 						zIndex = 18,
 						onClick = function()
@@ -616,6 +621,27 @@ return function(env)
 						end,
 					})
 					row.TextTruncate = Enum.TextTruncate.AtEnd
+					-- Vector chevron keeps the collapse affordance font-independent.
+					local chevHolder = P.frame(row, {
+						name = "TreeChevron",
+						size = UDim2.fromOffset(14, 14),
+						pos = UDim2.fromOffset(depth * 14 + 4, 3),
+						zIndex = 19,
+					})
+					chevHolder.BackgroundTransparency = 1
+					icons.codicon(chevHolder, isCollapsed and "chevronRight" or "chevronUp", 12, theme.color.accent, 19)
+					P.label(row, {
+						name = "TreeLabel",
+						size = UDim2.new(1, -24, 1, 0),
+						pos = UDim2.fromOffset(depth * 14 + 20, 0),
+						mono = true,
+						bold = true,
+						textSize = theme.type.small,
+						color = theme.color.accent,
+						text = string.format("%s  (%d items)", keyLabel, #keys),
+						truncate = true,
+						zIndex = 19,
+					})
 					if not isCollapsed then
 						for _, k in ipairs(keys) do
 							walkValue(tostring(k), val[k], pathKey .. "." .. tostring(k), depth + 1)
@@ -651,7 +677,7 @@ return function(env)
 
 		local function renderSql(doc)
 			local res = previewEngine.runSqlPreview(doc.content)
-			titleLbl.Text = string.format("◫ SQL TABLE PREVIEW: %s (%d result set(s))", doc.title, #res.results)
+			titleLbl.Text = string.format("SQL TABLE PREVIEW: %s (%d result set(s))", doc.title, #res.results)
 
 			if #res.results == 0 then
 				P.label(scroll, {
@@ -743,7 +769,7 @@ return function(env)
 
 		local function renderScriptQuickEval(doc)
 			local res = previewEngine.runScriptPreview(doc.content, doc.langId)
-			titleLbl.Text = string.format("◫ %s QUICK-EVAL PREVIEW: %s", res.lang:upper(), doc.title)
+			titleLbl.Text = string.format("%s QUICK-EVAL PREVIEW: %s", res.lang:upper(), doc.title)
 
 			local outCard = P.frame(scroll, {
 				name = "ScriptEvalOutputCard",

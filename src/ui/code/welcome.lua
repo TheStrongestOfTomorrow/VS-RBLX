@@ -77,7 +77,7 @@ return function(env)
 			{ label = "+  New Disk File...", cmd = "file.newDiskFile" },
 			{ label = "Switch Local Disk Workspace...", cmd = "workspace.switch" },
 			{ label = "Mount Raw Executor Folder...", cmd = "workspace.mountRaw" },
-			{ label = "⎇  Clone GitHub Repository...", cmd = "github.clone" },
+			{ label = "Clone GitHub Repository...", cmd = "github.clone" },
 			{ label = "Set GitHub Personal Access Token...", cmd = "github.auth" },
 			{ label = "Switch Color Theme...", cmd = "workbench.commandPalette" },
 		}

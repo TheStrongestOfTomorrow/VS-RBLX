@@ -280,7 +280,7 @@ return function(env)
 		local promptGlyph = P.label(promptRow, {
 			size = UDim2.fromOffset(108, promptH),
 			pos = UDim2.fromOffset(8, 0),
-			text = "default:~ ❯",
+			text = "default:~ >",
 			mono = true,
 			bold = true,
 			textSize = theme.type.caption,
@@ -395,8 +395,8 @@ return function(env)
 					textSize = theme.type.small,
 					color = item.severity == "error" and theme.color.bad or theme.color.warn,
 					text = string.format(
-						"  %s  %s:%d — %s",
-						item.severity == "error" and "⊗" or "⚠",
+						"  %s  %s:%d - %s",
+						item.severity == "error" and "[E]" or "[W]",
 						tostring(item.path or "buffer"),
 						item.line or 1,
 						item.message
@@ -477,7 +477,7 @@ return function(env)
 						mono = true,
 						textSize = theme.type.small,
 						color = theme.color.editorText,
-						text = string.format("%s:%d — %s", tostring(item.path or "buffer"), item.line or 1, item.message),
+						text = string.format("%s:%d - %s", tostring(item.path or "buffer"), item.line or 1, item.message),
 						truncate = true,
 						zIndex = 25,
 					})
@@ -521,7 +521,7 @@ return function(env)
 				elseif entry.channel == "github" or entry.channel == "roblox" then col = theme.color.good end
 
 				local loc = robloxConsole.parseStackLocation(entry.message)
-				local jumpHint = loc and "  ↗" or ""
+				local jumpHint = loc and "  ->" or ""
 				local row = P.button(outputScroll, {
 					name = "OutputRow_" .. tostring(order),
 					size = UDim2.new(1, 0, 0, 19),
@@ -568,7 +568,7 @@ return function(env)
 					bold = isCur,
 					textSize = theme.type.tiny,
 					color = isCur and Color3.fromRGB(255, 255, 255) or theme.color.sideBarText,
-					text = "❯ " .. sess.title,
+					text = "> " .. sess.title,
 					zIndex = 25,
 					onClick = function()
 						terminalCmds.switchSession(sess.id)
@@ -591,7 +591,7 @@ return function(env)
 
 			local curSess = terminalCmds.activeSession()
 			local cwdShort = (curSess and curSess.cwd ~= "") and ("~/" .. curSess.cwd) or "~"
-			promptGlyph.Text = string.format("%s:%s ❯", workspaceFs.activeName, cwdShort)
+			promptGlyph.Text = string.format("%s:%s >", workspaceFs.activeName, cwdShort)
 
 			termScroll:ClearAllChildren()
 			P.pad(termScroll, 6, 10, 4, 10)

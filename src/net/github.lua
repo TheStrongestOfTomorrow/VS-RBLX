@@ -34,7 +34,7 @@ return function(env)
 		local clean = util.trim(pat or "")
 		if cryptoVault.isEncrypted() then
 			if not cryptoVault.isUnlocked() then
-				return nil, "Master Vault is locked — unlock your 🔐 Vault before saving a PAT"
+				return nil, "Master Vault is locked - unlock the Vault before saving a PAT"
 			end
 			local ok, err = cryptoVault.setSecret("github.token", clean)
 			if not ok then return nil, err end

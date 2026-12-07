@@ -113,12 +113,16 @@ return function(env)
 		})
 		discardBtn.BackgroundTransparency = 0
 
-		local diffBtn = P.button(reviewRow, {
+		local diffBtn = P.iconTextButton(reviewRow, {
 			name = "InlineAiDiffBtn",
-			size = UDim2.fromOffset(72, 22),
+			size = UDim2.fromOffset(74, 22),
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.hover,
-			text = "◫ Diff",
+			icon = "diff",
+			iconSize = 13,
+			iconInset = 6,
+			color = theme.color.tabActiveText,
+			text = "Diff",
 			textSize = theme.type.tiny,
 			radius = theme.metrics.radius.lg,
 			order = 2,

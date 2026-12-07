@@ -28,7 +28,7 @@ return function(env)
 			zIndex = 22,
 		})
 		P.sectionTitle(headerRow, {
-			size = UDim2.new(1, -138, 1, 0),
+			size = UDim2.new(1, -134, 1, 0),
 			text = "SETTINGS",
 			bold = true,
 			textSize = theme.type.caption,
@@ -38,8 +38,8 @@ return function(env)
 
 		P.button(headerRow, {
 			name = "OpenSettingsJsonBtn",
-			size = UDim2.fromOffset(72, 22),
-			pos = UDim2.new(1, -136, 0, 1),
+			size = UDim2.fromOffset(68, 22),
+			pos = UDim2.new(1, -130, 0, 1),
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.hover,
 			text = "{ } JSON",
@@ -55,7 +55,7 @@ return function(env)
 
 		P.button(headerRow, {
 			name = "ResetSettingsBtn",
-			size = UDim2.fromOffset(60, 22),
+			size = UDim2.fromOffset(56, 22),
 			pos = UDim2.new(1, -60, 0, 1),
 			bg = theme.color.inputBg,
 			hoverBg = theme.color.hover,
@@ -75,7 +75,7 @@ return function(env)
 			size = UDim2.new(1, 0, 0, 24),
 			pos = UDim2.fromOffset(0, 28),
 			bg = theme.color.inputBg,
-			text = "Export / Import Portable Settings & Extensions",
+			text = "Export / Import Settings & Extensions",
 			textSize = theme.type.tiny,
 			radius = theme.metrics.radius.md,
 			zIndex = 23,
@@ -135,6 +135,21 @@ return function(env)
 
 		local rebuild
 
+		-- The Settings viewlet lives in the narrow activity-bar sidebar, so the
+		-- card layout has to adapt: below ~320px the title gets its own row and
+		-- the description wraps instead of being clipped.
+		local FALLBACK_HOST_WIDTH = 240
+		local NARROW_BREAKPOINT = 320
+		local function hostWidth()
+			local w = root.AbsoluteSize.X
+			if type(w) ~= "number" or w < 1 then w = FALLBACK_HOST_WIDTH end
+			return w
+		end
+		local function isNarrow()
+			return hostWidth() < NARROW_BREAKPOINT
+		end
+		local lastNarrow
+
 		local function rebuildCategories()
 			catScroll:ClearAllChildren()
 			P.list(catScroll, Enum.FillDirection.Horizontal, 4, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Center)
@@ -178,21 +193,30 @@ return function(env)
 			scroll:ClearAllChildren()
 			P.list(scroll, Enum.FillDirection.Vertical, 6)
 			local list = catalog.search(filterBox.Text, activeCategory)
+			local narrow = isNarrow()
+			lastNarrow = narrow
+			-- VS Code layout: the control sits on the title row, the
+			-- description runs underneath across the full card width.
+			-- VS Code shows the bare setting name; the category lives in the
+			-- muted line underneath so the title keeps its room.
+			local cardH = narrow and 104 or 70
+			local titleScale = 1
+			local titleOffset = narrow and -16 or -112
+			local descH = narrow and 40 or 16
+			local descY = narrow and 22 or 30
+			local descWrap = narrow
+			local controlY = narrow and 74 or 2
 			for idx, item in ipairs(list) do
 				local card = P.frame(scroll, {
-					size = UDim2.new(1, 0, 0, 70),
+					size = UDim2.new(1, 0, 0, cardH),
 					bg = theme.color.inputBg,
 					radius = theme.metrics.radius.lg,
 					order = idx,
 					zIndex = 23,
 				})
 				P.pad(card, 6, 8, 6, 8)
-				-- VS Code layout: the control sits on the title row, the
-				-- description runs underneath across the full card width.
-				-- VS Code shows the bare setting name; the category lives in the
-				-- muted line underneath so the title keeps its room.
 				P.label(card, {
-					size = UDim2.new(1, -112, 0, 18),
+					size = UDim2.new(titleScale, titleOffset, 0, 18),
 					bold = true,
 					textSize = theme.type.body,
 					color = theme.color.tabActiveText,
@@ -201,12 +225,14 @@ return function(env)
 					zIndex = 24,
 				})
 				P.label(card, {
-					size = UDim2.new(1, -16, 0, 16),
-					pos = UDim2.fromOffset(0, 30),
+					size = UDim2.new(1, -16, 0, descH),
+					pos = UDim2.fromOffset(0, descY),
 					textSize = theme.type.caption,
 					color = theme.color.muted,
 					text = (item.category and (item.category .. "  ·  ") or "") .. (item.description or ""),
-					truncate = true,
+					truncate = not descWrap,
+					wrap = descWrap,
+					alignY = descWrap and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center,
 					zIndex = 24,
 				})
 
@@ -215,7 +241,7 @@ return function(env)
 					local onBtn = P.button(card, {
 						name = "Toggle_" .. item.key,
 						size = UDim2.fromOffset(74, 24),
-						pos = UDim2.new(1, -86, 0, 2),
+						pos = UDim2.new(1, -86, 0, controlY),
 						bg = curVal and theme.color.accent or theme.color.sideBar,
 						color = Color3.fromRGB(255, 255, 255),
 						bold = true,
@@ -231,9 +257,9 @@ return function(env)
 				elseif item.kind == "number" then
 					P.button(card, {
 						size = UDim2.fromOffset(24, 24),
-						pos = UDim2.new(1, -90, 0, 2),
+						pos = UDim2.new(1, -90, 0, controlY),
 						bg = theme.color.sideBar,
-						text = "−",
+						text = "-",
 						radius = theme.metrics.radius.md,
 						zIndex = 24,
 						onClick = function()
@@ -243,7 +269,7 @@ return function(env)
 					})
 					P.label(card, {
 						size = UDim2.fromOffset(28, 24),
-						pos = UDim2.new(1, -64, 0, 2),
+						pos = UDim2.new(1, -64, 0, controlY),
 						mono = true,
 						textSize = theme.type.caption,
 						alignX = Enum.TextXAlignment.Center,
@@ -252,7 +278,7 @@ return function(env)
 					})
 					P.button(card, {
 						size = UDim2.fromOffset(24, 24),
-						pos = UDim2.new(1, -36, 0, 2),
+						pos = UDim2.new(1, -36, 0, controlY),
 						bg = theme.color.sideBar,
 						text = "+",
 						radius = theme.metrics.radius.md,
@@ -263,19 +289,20 @@ return function(env)
 						end,
 					})
 				elseif item.kind == "select" and item.options then
-					local ddBtn = P.button(card, {
+					local ddBtn = P.dropdownButton(card, {
 						name = "Select_" .. item.key,
-						size = UDim2.fromOffset(100, 24),
-						pos = UDim2.new(1, -100, 0, 2),
+						size = UDim2.fromOffset(104, 24),
+						pos = UDim2.new(1, -104, 0, controlY),
 						bg = theme.color.sideBar,
 						hoverBg = theme.color.hover,
+						color = theme.color.tabActiveText,
+						chevronColor = theme.color.iconMuted,
 						textSize = theme.type.tiny,
-						text = tostring(curVal) .. "  ▾",
+						text = tostring(curVal),
 						radius = theme.metrics.radius.sm,
 						zIndex = 24,
 					})
 					ddBtn.BackgroundTransparency = 0
-					ddBtn.TextTruncate = Enum.TextTruncate.AtEnd
 					ddBtn.Activated:Connect(function()
 						local menu = {}
 						for _, opt in ipairs(item.options) do
@@ -290,7 +317,7 @@ return function(env)
 						if item.key == "keybindings.toggleKey" then
 							menu[#menu + 1] = { separator = true }
 							menu[#menu + 1] = {
-								label = "⌨ Capture Any Key...",
+								label = "Capture Any Key...",
 								onClick = function()
 									commands.run("workbench.changeToggleKey")
 								end,
@@ -305,6 +332,11 @@ return function(env)
 
 		filterBox:GetPropertyChangedSignal("Text"):Connect(rebuild)
 		config.changed:connect(rebuild)
+		-- Re-lay the cards out when the sidebar is resized so the narrow
+		-- (stacked) and wide (title + inline control) layouts stay correct.
+		root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			if lastNarrow == nil or lastNarrow ~= isNarrow() then rebuild() end
+		end)
 		theme.changed:connect(function()
 			rebuildCategories()
 			rebuild()

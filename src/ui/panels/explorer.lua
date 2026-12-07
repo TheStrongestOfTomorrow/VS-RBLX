@@ -565,17 +565,36 @@ return function(env)
 					activeState = function() return isCur end,
 					onClick = function() codeStore.activate(tab.id) end,
 				})
-				P.button(row, {
+				local openEditorClose = P.button(row, {
 					name = "CloseOpenEditorBtn",
 					size = UDim2.fromOffset(touchTargets and 24 or 16, touchTargets and 24 or 16),
 					pos = UDim2.fromOffset(6, touchTargets and 5 or 2),
-					text = tab.dirty and "●" or "✕",
-					textSize = tab.dirty and 10 or 9,
+					text = "",
 					color = tab.dirty and theme.color.tabActiveText or theme.color.muted,
 					radius = theme.metrics.radius.sm,
 					zIndex = 25,
 					onClick = function() codeStore.requestClose(tab.id) end,
 				})
+				local openEditorGlyph = P.frame(openEditorClose, {
+					name = "CloseGlyphHolder",
+					size = UDim2.fromOffset(12, 12),
+					pos = UDim2.fromOffset(
+						math.floor(((touchTargets and 24 or 16) - 12) * 0.5),
+						math.floor(((touchTargets and 24 or 16) - 12) * 0.5)),
+					zIndex = 26,
+				})
+				if tab.dirty then
+					P.frame(openEditorGlyph, {
+						name = "DirtyDot",
+						size = UDim2.fromOffset(8, 8),
+						pos = UDim2.fromOffset(2, 2),
+						bg = theme.color.tabActiveText,
+						radius = theme.metrics.radius.xl,
+						zIndex = 26,
+					})
+				else
+					icons.codicon(openEditorGlyph, "close", 12, theme.color.muted, 26)
+				end
 				local badge = icons.fileBadge(row, tab.path ~= "" and tab.path or tab.langId, false, 25)
 				badge.Position = UDim2.fromOffset(24, touchTargets and 9 or 3)
 				P.label(row, {

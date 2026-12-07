@@ -502,7 +502,7 @@ return function(env)
 				local p = rightCluster.AbsolutePosition
 				local items = {
 					{ label = "Command Palette...", icon = "terminal", shortcut = "Ctrl+Shift+P", onClick = function() commands.run("workbench.commandPalette") end },
-					{ label = string.format("◑ Window Opacity (%d%%)...", math.floor(curOpacity * 100 + 0.5)), onClick = function()
+					{ label = string.format("Window Opacity (%d%%)...", math.floor(curOpacity * 100 + 0.5)), onClick = function()
 						local presets = {
 							{ label = "100% — Solid", onClick = function() if callbacks.onSetOpacity then callbacks.onSetOpacity(1.0) end end },
 							{ label = "85% — Subtle Peek", onClick = function() if callbacks.onSetOpacity then callbacks.onSetOpacity(0.85) end end },

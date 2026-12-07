@@ -271,13 +271,14 @@ return function(env)
 			onClick = props.onClick,
 		})
 		local iconSize = props.iconSize or METRICS.icon.md
+		-- Centre the glyph on the button with an anchor, not an offset: a button
+		-- sized with a scale (height = 1 of its row) has an offset of 0, and
+		-- centring on the offset would push the icon off the button.
 		local holder = P.frame(btn, {
 			name = "IconHolder",
 			size = UDim2.fromOffset(iconSize, iconSize),
-			pos = UDim2.fromOffset(
-				math.floor((size.X.Offset - iconSize) / 2),
-				math.floor((size.Y.Offset - iconSize) / 2)
-			),
+			pos = UDim2.new(0.5, 0, 0.5, 0),
+			anchor = Vector2.new(0.5, 0.5),
 			zIndex = (props.zIndex or 1) + 1,
 		})
 		if props.icon then
@@ -312,7 +313,11 @@ return function(env)
 		local holder = P.frame(btn, {
 			name = "IconHolder",
 			size = UDim2.fromOffset(iconSize, iconSize),
-			pos = UDim2.fromOffset(inset, math.floor((size.Y.Offset - iconSize) * 0.5)),
+			-- Anchor the glyph on the button's vertical midline so it stays
+			-- centred whether the button's height comes from an offset or a
+			-- scale (a scale-sized button reports an offset of 0).
+			pos = UDim2.new(0, inset, 0.5, 0),
+			anchor = Vector2.new(0, 0.5),
 			zIndex = z + 1,
 		})
 		icons().codicon(holder, props.icon, iconSize,
@@ -467,6 +472,65 @@ return function(env)
 			zIndex = (props.zIndex or 1) + 1,
 		})
 		return holder, caption
+	end
+
+	-- A section header that lives inside a UIListLayout: the chevron and the
+	-- caption share one ordered row so the row itself keeps its place.
+	function P.disclosureHeader(parent, props)
+		props = props or {}
+		local row = P.frame(parent, {
+			name = props.name or "DisclosureHeader",
+			size = props.size or UDim2.new(1, 0, 0, props.height or METRICS.control.row),
+			pos = props.pos,
+			bg = props.bg,
+			order = props.order,
+			zIndex = props.zIndex,
+		})
+		local holder, caption = P.sectionHeaderParts(row, props)
+		return row, holder, caption
+	end
+
+	-- A dropdown trigger: caption on the left, chevron on the right.
+	function P.dropdownButton(parent, props)
+		props = props or {}
+		local size = props.size or UDim2.fromOffset(120, METRICS.control.button)
+		local z = props.zIndex or 1
+		local chevronSize = props.chevronSize or METRICS.icon.sm
+		local padLeft = props.padLeft or METRICS.space.sm
+		local btn = P.button(parent, {
+			name = props.name or "DropdownButton",
+			size = size,
+			pos = props.pos,
+			bg = props.bg,
+			hoverBg = props.hoverBg,
+			color = props.color,
+			text = "",
+			order = props.order,
+			zIndex = z,
+			radius = props.radius,
+			onClick = props.onClick,
+		})
+		local caption = P.label(btn, {
+			name = "ButtonLabel",
+			size = UDim2.new(1, -(chevronSize + padLeft + 8), 1, 0),
+			pos = UDim2.fromOffset(padLeft, 0),
+			text = props.text or "",
+			bold = props.bold,
+			textSize = props.textSize or TYPE.body,
+			color = props.color or theme.color.foreground,
+			alignX = Enum.TextXAlignment.Left,
+			truncate = true,
+			zIndex = z + 1,
+		})
+		local holder = P.frame(btn, {
+			name = "ChevronHolder",
+			size = UDim2.fromOffset(chevronSize, chevronSize),
+			pos = UDim2.new(1, -(chevronSize + 6), 0.5, -math.floor(chevronSize * 0.5)),
+			zIndex = z + 1,
+		})
+		icons().codicon(holder, "chevronDown", chevronSize,
+			props.chevronColor or theme.color.iconMuted, z + 1)
+		return btn, caption
 	end
 
 	function P.sectionHeader(parent, props)

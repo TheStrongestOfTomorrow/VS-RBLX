@@ -941,7 +941,7 @@ return function(env)
 						role = "tool",
 						toolName = tc.name,
 						ok = toolResult and toolResult.ok == true,
-						text = string.format("%s %s", (toolResult and toolResult.ok) and "✓" or "✕", tc.name),
+						text = string.format("%s %s", (toolResult and toolResult.ok) and "[OK]" or "[X]", tc.name),
 					}
 					M.changed:fire("tool")
 					saveHistory()
@@ -973,7 +973,7 @@ return function(env)
 			local errMsg = lastErr or "Reached maximum tool-call iterations"
 			M.messages[#M.messages + 1] = {
 				role = "error",
-				text = "⚠ " .. tostring(errMsg),
+				text = "Warning: " .. tostring(errMsg),
 			}
 			saveHistory()
 			M.changed:fire("error")

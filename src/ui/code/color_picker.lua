@@ -208,7 +208,7 @@ return function(env)
 				and colorUtils.formatColor(curR, curG, curB, activeSpec.format, activeSpec.alphaTail)
 				or hexStr
 			titleLbl.Text = formatted
-			rgbInfoLbl.Text = string.format("RGB(%d, %d, %d)  •  HSV(%d°, %d%%, %d%%)",
+			rgbInfoLbl.Text = string.format("RGB(%d, %d, %d)  -  HSV(%d deg, %d%%, %d%%)",
 				curR, curG, curB,
 				math.floor(curH * 360 + 0.5),
 				math.floor(curS * 100 + 0.5),
